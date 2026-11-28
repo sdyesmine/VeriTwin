@@ -1,0 +1,18 @@
+# Secrets : la clé d'API ne doit JAMAIS être publiée
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Résultats générés à chaque exécution
+rapports/
+
+# Système / éditeur
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
