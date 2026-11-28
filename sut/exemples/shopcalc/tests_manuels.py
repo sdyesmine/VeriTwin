@@ -1,7 +1,7 @@
-"""Tests écrits à la main par un testeur (approche classique, « chemin heureux »).
+"""Tests écrits à la main pour ShopCalc (approche classique, « chemin heureux »).
 
 Ils servent de point de comparaison avec VeriTwin et de tests de régression
-pour valider les correctifs proposés par l'IA.
+pour valider les corrections proposées par l'IA.
 """
 import importlib.util
 import os

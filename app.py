@@ -1,28 +1,40 @@
 """VeriTwin — serveur web. Lancer avec :  python app.py   puis ouvrir http://localhost:5000"""
 import json
+import math
+import os
+import secrets
 
 from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
 
 from sut import catalogue
-from veritwin import config
 from veritwin.llm import ErreurIA, IA
 from veritwin.pipeline import flux_analyse, flux_banc
+from veritwin.sujet import ErreurSujet
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 catalogue.ecrire_versions()
+
+# Code fourni par l'utilisateur, en attente d'analyse (clé -> spécification et code)
+CODES_PERSO = {}
+
+
+def json_navigateur(v):
+    """Le navigateur refuse NaN et l'infini en JSON : on les transforme en texte."""
+    if isinstance(v, float) and not math.isfinite(v):
+        return repr(v)
+    if isinstance(v, dict):
+        return {k: json_navigateur(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [json_navigateur(x) for x in v]
+    return v
 
 
 def sse(generateur):
     def flux():
         for e in generateur:
-            yield f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps(json_navigateur(e), ensure_ascii=False)}\n\n"
     return Response(stream_with_context(flux()), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
-@app.get("/")
-def accueil():
-    return send_from_directory("static", "index.html")
 
 
 def etat_ia():
@@ -33,36 +45,62 @@ def etat_ia():
         return {"mode": "erreur", "modele": "", "roles": {}, "erreur": str(e)}
 
 
+@app.get("/")
+def accueil():
+    return send_from_directory("static", "index.html")
+
+
 @app.get("/api/config")
 def api_config():
-    return jsonify({
-        **etat_ia(),
-        "versions": catalogue.VERSIONS, "spec": catalogue.SPEC,
-        "tests_manuels": (config.ROOT / "sut" / "tests_manuels.py").read_text(encoding="utf-8"),
-    })
+    return jsonify({**etat_ia(), "exemples": catalogue.lister()})
 
 
-@app.get("/api/source/<vid>")
-def api_source(vid):
-    return jsonify({"source": catalogue.source_version(vid)})
+@app.get("/api/source/<ex_id>/<vid>")
+def api_source(ex_id, vid):
+    return jsonify({"source": catalogue.source_version(ex_id, vid)})
+
+
+@app.post("/api/perso")
+def api_perso():
+    """Vérifie le code fourni (syntaxe, fonction, paramètres) et le met en attente d'analyse."""
+    d = request.get_json(force=True, silent=True) or {}
+    spec, code, nom = d.get("spec", ""), d.get("code", ""), (d.get("fonction") or "").strip()
+    if len(spec) > 20000 or len(code) > 50000:
+        return jsonify({"erreur": "Le texte fourni est trop long."}), 400
+    try:
+        sujet = catalogue.sujet_perso(spec, code, nom or None)
+    except (ErreurSujet, ValueError) as e:
+        return jsonify({"erreur": str(e)}), 400
+    cle = secrets.token_urlsafe(8)
+    CODES_PERSO[cle] = {"spec": spec, "code": code, "fonction": sujet.fonction}
+    return jsonify({"cle": cle, "fonction": sujet.fonction, "params": sujet.params, "signature": sujet.signature})
 
 
 @app.get("/api/analyse")
 def api_analyse():
-    return sse(flux_analyse(request.args.get("version", "v1.1")))
+    cle = request.args.get("perso")
+    if cle:
+        d = CODES_PERSO.get(cle)
+        if not d:
+            return jsonify({"erreur": "Code introuvable : soumettez-le à nouveau."}), 404
+        return sse(flux_analyse(lambda: catalogue.sujet_perso(d["spec"], d["code"], d["fonction"])))
+    ex_id = request.args.get("exemple", "shopcalc")
+    vid = request.args.get("version", "v2.0-rc")
+    return sse(flux_analyse(lambda: catalogue.sujet_exemple(ex_id, vid)))
 
 
 @app.get("/api/banc")
 def api_banc():
-    return sse(flux_banc())
+    return sse(flux_banc(request.args.get("exemple", "shopcalc")))
 
 
 if __name__ == "__main__":
+    port = int(os.environ.get("VERITWIN_PORT", "5000"))
     e = etat_ia()
-    print("\n  VeriTwin  ->  http://localhost:5000")
+    print(f"\n  VeriTwin  ->  http://localhost:{port}")
     if e["erreur"]:
         print(f"  Problème de configuration IA : {e['erreur']}")
     for role, desc in e["roles"].items():
         print(f"    {role:8} : {desc}")
     print()
-    app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)
+    app.run(host="127.0.0.1", port=port, debug=False, threaded=True)

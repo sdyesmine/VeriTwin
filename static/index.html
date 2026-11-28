@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VeriTwin — Test différentiel assisté par IA</title>
+  <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ Barre latérale ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/static/logo.svg" alt="" width="28" height="28">
+      <div>
+        <div class="brand-name">VeriTwin</div>
+        <div class="brand-sub">Test différentiel assisté par IA</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-label">Vérification</div>
+      <a href="#analyse" class="nav-item active" data-page="analyse">
+        <svg viewBox="0 0 20 20"><path d="M3 10h3l2-5 4 10 2-5h3"/></svg>Vérifier un programme</a>
+      <a href="#banc" class="nav-item" data-page="banc">
+        <svg viewBox="0 0 20 20"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>Banc d'évaluation</a>
+      <div class="nav-label">Référence</div>
+      <a href="#spec" class="nav-item" data-page="spec">
+        <svg viewBox="0 0 20 20"><path d="M5 3h7l3 3v11H5zM12 3v3h3M8 10h5M8 13h5"/></svg>Spécification et code</a>
+      <a href="#journal" class="nav-item" data-page="journal">
+        <svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8"/></svg>Journal IA <span class="nav-count" id="nav-journal-count">0</span></a>
+      <a href="#rapport" class="nav-item" data-page="rapport">
+        <svg viewBox="0 0 20 20"><path d="M6 3h8v14H6zM9 7h2M8.5 10h3M8.5 13h3"/></svg>Rapport de test</a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="model-card" id="model-card">
+        <div class="model-head"><span class="dot" id="model-dot"></span><span id="model-provider">Connexion…</span></div>
+        <div class="model-name" id="model-name"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ Contenu ============ -->
+  <main class="main">
+
+    <!-- ===== Page : Vérifier un programme (parcours guidé) ===== -->
+    <section class="page active" id="page-analyse">
+
+      <!-- ---------- Accueil : choix du programme ---------- -->
+      <div id="accueil">
+        <header class="page-head">
+          <div>
+            <h1>Vérifier un programme avec l'IA</h1>
+            <p class="lead">Choisissez le programme à vérifier.</p>
+          </div>
+        </header>
+
+        <div class="prog-cards" id="prog-cards"></div>
+
+        <div class="card contexte" id="contexte-exemple">
+          <div class="contexte-grid">
+            <div>
+              <h3 id="ctx-titre"></h3>
+              <p class="ctx-domaine" id="ctx-domaine"></p>
+              <div class="ctx-signature mono" id="ctx-signature"></div>
+              <div class="field ctx-version">
+                <label for="version-select">Version</label>
+                <div class="select-wrap"><select id="version-select"></select></div>
+                <p class="muted small" id="version-desc"></p>
+              </div>
+              <p class="note">Certaines versions contiennent des bugs cachés.</p>
+            </div>
+            <div>
+              <div class="ctx-label">Cahier des charges</div>
+              <div class="prose spec-box" id="ctx-spec"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card contexte" id="contexte-perso" hidden>
+          <div class="grid-2 perso-grid">
+            <div class="field">
+              <label for="perso-spec">Cahier des charges</label>
+              <textarea id="perso-spec" rows="14" spellcheck="false" placeholder="Exemple :&#10;Fonction remise(prix, fidele)&#10;R1. Si prix est négatif, lever ValueError.&#10;R2. 20 % de remise si le prix est supérieur ou égal à 50 euros.&#10;..."></textarea>
+            </div>
+            <div class="field">
+              <label for="perso-code">Fonction Python</label>
+              <textarea id="perso-code" rows="14" spellcheck="false" class="mono-input" placeholder="def remise(prix, fidele):&#10;    ..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="alert" id="alert" hidden></div>
+        <div class="start-row">
+          <button class="btn btn-primary btn-lg" id="btn-run">
+            <svg viewBox="0 0 20 20"><path d="M7 5l8 5-8 5z"/></svg><span>Lancer la vérification</span></button>
+        </div>
+      </div>
+
+      <!-- ---------- Parcours guidé ---------- -->
+      <div id="parcours" hidden>
+        <div class="parcours-head">
+          <div>
+            <h1 id="parcours-titre"></h1>
+            <div class="muted" id="parcours-sous-titre"></div>
+          </div>
+          <button class="btn" id="btn-nouvelle"><svg viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></svg><span>Changer de programme</span></button>
+        </div>
+
+        <ol class="etapes" id="etapes">
+          <li data-n="1"><span class="e-num">1</span><span class="e-txt"><b>Préparer les tests</b><small>En attente</small></span></li>
+          <li data-n="2"><span class="e-num">2</span><span class="e-txt"><b>Écrire le jumeau</b><small>En attente</small></span></li>
+          <li data-n="3"><span class="e-num">3</span><span class="e-txt"><b>Comparer</b><small>En attente</small></span></li>
+          <li data-n="4"><span class="e-num">4</span><span class="e-txt"><b>Juger</b><small>En attente</small></span></li>
+          <li data-n="5"><span class="e-num">5</span><span class="e-txt"><b>Réparer</b><small>En attente</small></span></li>
+          <li data-n="6"><span class="e-num">6</span><span class="e-txt"><b>Résultat</b><small>En attente</small></span></li>
+        </ol>
+
+        <div class="alert" id="alert-parcours" hidden></div>
+
+        <!-- Écran 1 -->
+        <section class="ecran" data-ecran="1">
+          <div class="ecran-tete"><h2>Préparer les tests</h2></div>
+          <p class="explication">L'IA choisit les entrées les plus utiles avec les techniques du cours.</p>
+          <div class="attente"><span class="spinner"></span>L'IA conçoit les cas de test…</div>
+          <div class="contenu" hidden>
+            <div class="chiffre-cle"><span id="e1-total"></span><small>cas de test préparés</small></div>
+            <div class="tech-cards" id="e1-techniques"></div>
+            <details class="details"><summary>Détails</summary>
+              <div class="details-body">
+                <div class="card-title">Ambiguïtés du cahier des charges</div>
+                <ul class="list-plain" id="e1-amb-liste"></ul>
+                <div id="e1-decision-bloc" hidden>
+                  <div class="card-title" style="margin-top:16px">Table de décision</div>
+                  <div class="table-scroll"><table class="table table-center" id="e1-decision"></table></div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- Écran 2 -->
+        <section class="ecran" data-ecran="2">
+          <div class="ecran-tete"><h2>Écrire le jumeau</h2></div>
+          <p class="explication">L'IA réécrit le programme sans voir le code : c'est notre oracle.</p>
+          <div class="attente"><span class="spinner"></span>L'IA écrit le jumeau…</div>
+          <div class="contenu" hidden>
+            <div class="duo">
+              <div class="duo-card">
+                <div class="duo-titre">Programme</div>
+                <div class="duo-meta" id="e2-prog-meta"></div>
+              </div>
+              <div class="duo-vs">vs</div>
+              <div class="duo-card duo-ia">
+                <div class="duo-titre">Jumeau</div>
+                <div class="duo-meta" id="e2-jum-meta"></div>
+              </div>
+            </div>
+            <details class="details"><summary>Détails</summary>
+              <div class="details-body"><ul class="list-plain" id="e2-choix"></ul></div>
+              <div class="details-body grid-2">
+                <div class="card card-flush"><div class="code-head"><span>Programme du développeur</span></div><div class="code" id="e2-code-prog"></div></div>
+                <div class="card card-flush"><div class="code-head"><span>Jumeau (IA)</span></div><div class="code" id="e2-code-jum"></div></div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- Écran 3 -->
+        <section class="ecran" data-ecran="3">
+          <div class="ecran-tete"><h2>Comparer</h2></div>
+          <p class="explication">Mêmes entrées pour les deux programmes : chaque désaccord est un bug possible.</p>
+          <div class="attente"><span class="spinner"></span>Exécution des cas de test…</div>
+          <div class="contenu" hidden>
+            <div class="compare-grid">
+              <div class="card donut-card">
+                <svg class="donut" viewBox="0 0 120 120" aria-label="Répartition des résultats">
+                  <circle class="track" cx="60" cy="60" r="50" fill="none" stroke-width="10"/>
+                  <circle class="arc-ok" id="arc-ok" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-dasharray="0 314.16" transform="rotate(-90 60 60)"/>
+                  <circle class="arc-ko" id="arc-ko" cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-dasharray="0 314.16" transform="rotate(-90 60 60)"/>
+                  <text class="donut-val" id="donut-val" x="60" y="64" text-anchor="middle">0</text>
+                  <text class="donut-sub" x="60" y="76" text-anchor="middle">CAS COMPARÉS</text>
+                </svg>
+                <div class="donut-legend">
+                  <div class="k-ok"><b id="donut-ok">0</b>d'accord</div>
+                  <div class="k-ko"><b id="donut-ko">0</b>désaccords</div>
+                </div>
+              </div>
+              <div>
+                <div id="e3-exemples"></div>
+              </div>
+            </div>
+            <details class="details"><summary>Détails</summary>
+              <div class="details-body">
+                <div class="progress-row">
+                  <div class="progress"><div class="progress-bar" id="exec-bar"></div></div>
+                  <span class="mono" id="exec-count">0 / 0</span>
+                </div>
+                <div class="mosaic" id="mosaic"></div>
+                <div class="legend"><span><i class="sq sq-ok"></i>Résultats identiques</span><span><i class="sq sq-ko"></i>Désaccord</span><span><i class="sq"></i>En attente</span></div>
+                <div class="grid-2-1" style="margin-top:16px">
+                  <div class="card card-flush"><div class="card-title pad">Tous les désaccords <span class="count" id="desacc-count">0</span></div>
+                    <div class="table-scroll tall"><table class="table" id="tbl-desacc"></table></div></div>
+                  <div class="card"><div class="card-title">Tests écrits à la main (pytest)</div><ul class="tests-list" id="list-manuels"></ul></div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <!-- Écran 4 -->
+        <section class="ecran" data-ecran="4">
+          <div class="ecran-tete"><h2>Juger</h2></div>
+          <p class="explication">L'IA arbitre désigne le coupable de chaque désaccord.</p>
+          <div class="attente"><span class="spinner"></span>L'arbitre examine les désaccords…</div>
+          <div class="contenu" hidden>
+            <div class="callout" id="e4-synthese" hidden></div>
+            <div id="e4-defauts"></div>
+          </div>
+        </section>
+
+        <!-- Écran 5 -->
+        <section class="ecran" data-ecran="5">
+          <div class="ecran-tete"><h2>Réparer</h2></div>
+          <p class="explication">L'IA corrige le code ; la correction n'est gardée que si les tests passent.</p>
+          <div class="attente"><span class="spinner"></span>Le docteur diagnostique et corrige…</div>
+          <div class="contenu" hidden>
+            <div id="e5-diagnostics"></div>
+            <div class="grid-2-1" id="e5-grille">
+              <div class="card card-flush"><div class="code-head"><span>Correction</span><span class="muted" id="diff-stats"></span></div><div class="diff" id="diff"></div></div>
+              <div class="card"><div class="card-title">Contrôle</div><div id="verif"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Écran 6 -->
+        <section class="ecran" data-ecran="6">
+          <div class="ecran-tete"><h2>Résultat</h2></div>
+          <div class="attente"><span class="spinner"></span>Préparation du résultat…</div>
+          <div class="contenu" hidden>
+            <div class="card verdict" id="verdict"></div>
+            <div class="resultat-grid" id="e6-tuiles"></div>
+            <details class="details"><summary>Détails</summary>
+              <div class="details-body"><div id="tech-bars"></div></div>
+            </details>
+          </div>
+        </section>
+
+        <div class="ecran-nav">
+          <button class="btn" id="btn-prec"><svg viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></svg><span>Précédent</span></button>
+          <button class="btn btn-primary" id="btn-suiv"><span>Suivant</span><svg viewBox="0 0 20 20"><path d="M8 5l5 5-5 5"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Page : Banc ===== -->
+    <section class="page" id="page-banc">
+      <header class="page-head">
+        <div>
+          <h1>Banc d'évaluation</h1>
+          <p class="lead">Toutes les versions d'un programme d'exemple, dont certaines contiennent des bugs cachés, sont analysées avec les mêmes cas de test et le même jumeau. On compare les tests écrits à la main, VeriTwin et chaque technique de conception.</p>
+        </div>
+        <div class="select-wrap"><select id="banc-exemple"></select></div>
+        <button class="btn btn-primary" id="btn-banc">
+          <svg viewBox="0 0 20 20"><path d="M7 5l8 5-8 5z"/></svg><span>Lancer le banc</span></button>
+      </header>
+      <div class="alert" id="alert-banc" hidden></div>
+      <div class="card" id="banc-progress" hidden>
+        <div class="progress-row">
+          <div class="progress"><div class="progress-bar" id="banc-bar"></div></div>
+          <span class="mono" id="banc-count"></span>
+        </div>
+        <div class="muted small" id="banc-status"></div>
+      </div>
+      <div class="kpis kpis-3" id="banc-kpis" hidden>
+        <div class="kpi"><div class="kpi-label">Tests manuels</div><div class="kpi-value" id="banc-k-manuels">–</div><div class="kpi-sub">versions boguées détectées</div></div>
+        <div class="kpi kpi-accent"><div class="kpi-label">VeriTwin</div><div class="kpi-value" id="banc-k-vt">–</div><div class="kpi-sub">versions boguées détectées</div></div>
+        <div class="kpi"><div class="kpi-label">Corrections validées</div><div class="kpi-value" id="banc-k-corr">–</div><div class="kpi-sub">conformes à la référence</div></div>
+        <div class="kpi"><div class="kpi-label">Fausses alertes</div><div class="kpi-value" id="banc-k-fp">–</div><div class="kpi-sub">sur la version correcte</div></div>
+      </div>
+      <div class="card card-flush">
+        <div class="table-scroll"><table class="table table-banc" id="tbl-banc"></table></div>
+      </div>
+      <div class="card" id="banc-chart-card" hidden>
+        <div class="card-title">Versions boguées détectées, par méthode</div>
+        <div id="banc-chart"></div>
+      </div>
+    </section>
+
+    <!-- ===== Page : Spécification ===== -->
+    <section class="page" id="page-spec">
+      <header class="page-head">
+        <div>
+          <h1>Spécification et code</h1>
+          <p class="lead">Le cahier des charges est la seule source utilisée par le Testeur et par le jumeau.</p>
+        </div>
+      </header>
+      <div class="grid-2">
+        <div class="card prose" id="spec-content"></div>
+        <div>
+          <div class="tabs">
+            <button class="tab active" data-tab="source">Code de la version</button>
+            <button class="tab" data-tab="manuels">Tests manuels</button>
+          </div>
+          <div class="card card-flush">
+            <div class="code-head"><span id="spec-code-title"></span>
+              <div class="spec-selects"><div class="select-wrap select-sm"><select id="spec-exemple"></select></div><div class="select-wrap select-sm" id="spec-version-wrap"><select id="spec-version"></select></div></div></div>
+            <div class="code" id="spec-code"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Page : Journal ===== -->
+    <section class="page" id="page-journal">
+      <header class="page-head">
+        <div>
+          <h1>Journal IA</h1>
+          <p class="lead">Chaque question posée à l'IA et sa réponse exacte. Rien n'est caché : c'est ce qui rend le raisonnement explicable.</p>
+        </div>
+      </header>
+      <div class="card">
+        <div class="card-title">Modèle utilisé par rôle</div>
+        <table class="table" id="tbl-roles"></table>
+      </div>
+      <div id="journal-list"><div class="empty card"><div class="empty-title">Aucun appel pour l'instant</div><p>Le journal se remplit pendant une analyse.</p></div></div>
+    </section>
+
+    <!-- ===== Page : Rapport ===== -->
+    <section class="page" id="page-rapport">
+      <header class="page-head no-print">
+        <div>
+          <h1>Rapport de test</h1>
+          <p class="lead">Rapport de synthèse de la dernière analyse, prêt à être exporté.</p>
+        </div>
+        <button class="btn" id="btn-print"><svg viewBox="0 0 20 20"><path d="M6 8V3h8v5M6 14H4V8h12v6h-2M6 12h8v5H6z"/></svg><span>Exporter en PDF</span></button>
+      </header>
+      <article class="report card" id="report">
+        <div class="empty"><div class="empty-title">Aucun rapport</div><p>Lancez une analyse pour générer le rapport.</p></div>
+      </article>
+    </section>
+
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

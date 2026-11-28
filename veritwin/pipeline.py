@@ -1,10 +1,12 @@
 """Le pipeline VeriTwin : chaque étape produit des événements envoyés en direct à l'interface.
 
+Il fonctionne pour n'importe quel « sujet » (une fonction Python et sa spécification).
+
 1. Testeur (IA) + hasard (sans IA)      -> cas de test étiquetés par technique du cours
 2. Génération du jumeau (IA)             -> implémentation indépendante
 3. Exécution différentielle (sans IA)    -> programme vs jumeau sur des centaines de cas
 4. Arbitrage (IA)                        -> qui a raison ? regroupement en défauts
-5. Docteur Bug (IA)                      -> diagnostic + correctif
+5. Docteur Bug (IA)                      -> diagnostic + correction
    Vérification (sans IA)                -> tests de confirmation et de régression
 6. Synthèse                              -> rapport de test
 """
@@ -18,8 +20,8 @@ from sut import catalogue
 from . import config, demo
 from . import prompts as P
 from .llm import IA
-from .testeur import TECHNIQUES, ORDRE, cas_du_testeur, cas_hasard, cas_limites_combinees, fusionner
 from .runner import ErreurExecution, executer, executer_tests_manuels, formater, identiques
+from .testeur import ORDRE, TECHNIQUES, concevoir
 
 
 class ErreurPipeline(Exception):
@@ -38,11 +40,10 @@ def nettoyer_code(code):
 
 
 def echantillonner(desaccords, n=30):
-    """Choisit des désaccords variés (une catégorie = vip, lot, tranche de prix, exception)."""
+    """Choisit des désaccords variés à montrer à l'arbitre (une catégorie = technique + forme des résultats)."""
     vus, choix, reste = set(), [], []
     for d in desaccords:
-        cat = (d["vip"], d["nb_articles"] >= 10, d["nb_articles"] < 1, int(d["total"] // 25),
-               "Error" in d["programme"] + d["jumeau"])
+        cat = (tuple(d["techniques"]), "Error" in d["programme"], "Error" in d["jumeau"], d["programme"][:3])
         (reste if cat in vus else choix).append(d)
         vus.add(cat)
     return sorted((choix + reste)[:n], key=lambda d: d["id"])
@@ -57,22 +58,25 @@ def calculer_diff(avant, apres):
 
 
 class Contexte:
+    """Ce qui est commun à toutes les versions d'un même programme : cas de test et jumeau."""
+
     def __init__(self, analyse, jumeau, choix, cas, res_jumeau):
         self.analyse, self.jumeau, self.choix, self.cas, self.res_jumeau = analyse, jumeau, choix, cas, res_jumeau
 
 
-def preparer(ia):
-    spec = catalogue.SPEC
+def preparer(ia, sujet):
     # ---- 1. Le Testeur IA conçoit les cas de test (techniques du Ch. IV)
     yield ev("etape", id="testeur", statut="en_cours")
     t = time.time()
-    analyse = ia.demander("testeur", "Conception des tests", P.SYSTEME, P.testeur(spec), demo=demo.testeur)
+    analyse = ia.demander("testeur", "Conception des tests", P.SYSTEME, P.testeur(sujet), demo=demo.testeur(sujet))
     yield ev("journal", entree=ia.journal[-1])
     yield ev("analyse", data=analyse)
-    cas = fusionner([cas_du_testeur(analyse), cas_limites_combinees(analyse), cas_hasard()])
-    yield ev("cas_concus", techniques=[
+    cas = concevoir(analyse, sujet.params)
+    if not cas:
+        raise ErreurPipeline("Le Testeur n'a produit aucun cas de test exploitable.")
+    yield ev("cas_concus", total=len(cas), techniques=[
         {**tech, "nb_cas": sum(1 for c in cas if tech["id"] in c["techniques"]),
-         "exemples": [c for c in cas if tech["id"] in c["techniques"]][:5]} for tech in TECHNIQUES], total=len(cas))
+         "exemples": [c for c in cas if tech["id"] in c["techniques"]][:5]} for tech in TECHNIQUES])
     yield ev("etape", id="testeur", statut="termine", duree=round(time.time() - t, 1))
 
     # ---- 2. Le jumeau
@@ -80,11 +84,11 @@ def preparer(ia):
     t = time.time()
     code, choix, erreur, res = None, [], None, None
     for _ in range(2):
-        rep = ia.demander("jumeau", "Génération du jumeau", P.SYSTEME, P.jumeau(spec, erreur), demo=demo.jumeau)
+        rep = ia.demander("jumeau", "Génération du jumeau", P.SYSTEME, P.jumeau(sujet, erreur), demo=demo.jumeau(sujet))
         yield ev("journal", entree=ia.journal[-1])
         code, choix = nettoyer_code(rep.get("code", "")), rep.get("choix", [])
         try:
-            res = executer(code, cas)
+            res = executer(code, sujet, cas)
             erreur = None
             break
         except ErreurExecution as e:
@@ -96,50 +100,55 @@ def preparer(ia):
     return Contexte(analyse, code, choix, cas, res)
 
 
-def verifier_correction(code, ctx, source, ids_a_corriger, ids_accord):
+def verifier_correction(code, ctx, sujet, ids_a_corriger, ids_accord):
     """Test de confirmation + test de régression (sans IA)."""
     try:
-        res = executer(code, ctx.cas)
+        res = executer(code, sujet, ctx.cas)
     except ErreurExecution as e:
         return {"accepte": False, "message": f"Le code corrigé ne s'exécute pas : {e}", "confirmation": [0, len(ids_a_corriger)],
                 "regression": [0, len(ids_accord)], "tests_manuels": None}
     par_id = {c["id"]: (r, j) for c, r, j in zip(ctx.cas, res, ctx.res_jumeau)}
     conf_ok = sum(1 for i in ids_a_corriger if identiques(*par_id[i]))
     reg_ko = [i for i in ids_accord if not identiques(*par_id[i])]
-    tm = executer_tests_manuels(code)
-    accepte = conf_ok == len(ids_a_corriger) and not reg_ko and tm["echecs"] == 0 and tm["total"] > 0
+    tm = executer_tests_manuels(code, sujet.tests_manuels)
+    tm_ok = tm is None or (tm["echecs"] == 0 and tm["total"] > 0)
+    accepte = conf_ok == len(ids_a_corriger) and not reg_ko and tm_ok
     msgs = []
     if conf_ok < len(ids_a_corriger):
         restants = [i for i in ids_a_corriger if not identiques(*par_id[i])][:5]
         msgs.append(f"{len(ids_a_corriger) - conf_ok} cas défaillants ne sont pas corrigés (ex. cas {restants})")
     if reg_ko:
         msgs.append(f"{len(reg_ko)} cas qui fonctionnaient sont maintenant faux (régression)")
-    if tm["echecs"]:
+    if tm and tm["echecs"]:
         msgs.append(f"{tm['echecs']} test(s) manuel(s) échouent")
     return {"accepte": accepte, "message": " ; ".join(msgs) or "Toutes les vérifications réussissent.",
             "confirmation": [conf_ok, len(ids_a_corriger)], "regression": [len(ids_accord) - len(reg_ko), len(ids_accord)],
             "tests_manuels": tm}
 
 
-def verite_terrain(code, cas):
-    """Évaluation seulement : compare au code de référence que l'IA n'a jamais vu."""
+def verite_terrain(code, sujet, cas):
+    """Évaluation seulement : compare au code de référence, que l'IA n'a jamais vu. None sans référence."""
+    if sujet.reference is None:
+        return None
     try:
-        res = executer(code, cas)
+        res = executer(code, sujet, cas)
     except ErreurExecution:
         return [0, len(cas)]
-    ref = executer(catalogue.SOURCE_REFERENCE, cas)
+    ref = executer(sujet.reference, sujet, cas)
     return [sum(1 for a, b in zip(res, ref) if identiques(a, b)), len(cas)]
 
 
-def analyser_version(ia, ctx, version, animer=True):
-    spec, source = catalogue.SPEC, catalogue.source_version(version["id"])
+def analyser_version(ia, ctx, sujet, animer=True):
     debut = time.time()
 
     # ---- 3. Exécution différentielle
     yield ev("etape", id="execution", statut="en_cours")
     t = time.time()
-    yield ev("cas", total=len(ctx.cas))
-    res_prog = executer(source, ctx.cas)
+    yield ev("cas", total=len(ctx.cas), liste=[{k: c[k] for k in ("id", "entrees", "techniques")} for c in ctx.cas])
+    try:
+        res_prog = executer(sujet.source, sujet, ctx.cas)
+    except ErreurExecution as e:
+        raise ErreurPipeline(f"Le programme à tester ne s'exécute pas : {e}") from None
     desaccords, lot, nouveaux = [], [], []
     for i, (c, a, b) in enumerate(zip(ctx.cas, res_prog, ctx.res_jumeau)):
         ok = identiques(a, b)
@@ -153,7 +162,7 @@ def analyser_version(ia, ctx, version, animer=True):
             lot, nouveaux = [], []
             if animer:
                 time.sleep(0.06)
-    tm_avant = executer_tests_manuels(source)
+    tm_avant = executer_tests_manuels(sujet.source, sujet.tests_manuels)
     yield ev("tests_manuels", data=tm_avant)
     yield ev("etape", id="execution", statut="termine", duree=round(time.time() - t, 1))
 
@@ -163,8 +172,8 @@ def analyser_version(ia, ctx, version, animer=True):
         yield ev("etape", id="arbitre", statut="en_cours")
         t = time.time()
         ech = echantillonner(desaccords)
-        verdict = ia.demander("arbitre", "Arbitrage des désaccords", P.SYSTEME, P.arbitre(spec, source, ctx.jumeau, ech),
-                              demo=lambda: demo.arbitre(version, desaccords))
+        verdict = ia.demander("arbitre", "Arbitrage des désaccords", P.SYSTEME, P.arbitre(sujet, ctx.jumeau, ech),
+                              demo=demo.arbitre(sujet, desaccords))
         yield ev("journal", entree=ia.journal[-1])
         ids_valides = {d["id"] for d in desaccords}
         for x in verdict.get("defauts", []):
@@ -172,7 +181,7 @@ def analyser_version(ia, ctx, version, animer=True):
                        if s.isdigit() and int(s) in ids_valides]
             defauts.append({
                 "titre": x.get("titre", "Défaut"), "regle": x.get("regle", "?"),
-                "coupable": x.get("coupable", "programme") if x.get("coupable") in ("programme", "jumeau", "specification") else "programme",
+                "coupable": x.get("coupable") if x.get("coupable") in ("programme", "jumeau", "specification") else "programme",
                 "gravite": x.get("gravite", "majeure"), "explication": x.get("explication", ""),
                 "cas": cas_ids, "attendu_exemple": str(x.get("attendu_exemple", "")), "obtenu_exemple": str(x.get("obtenu_exemple", "")),
             })
@@ -184,7 +193,7 @@ def analyser_version(ia, ctx, version, animer=True):
 
     # ---- 5. Docteur Bug
     a_corriger = [d for d in defauts if d["coupable"] == "programme"]
-    correction, code_final = None, source
+    correction, code_final = None, sujet.source
     if a_corriger:
         yield ev("etape", id="docteur", statut="en_cours")
         t = time.time()
@@ -195,15 +204,15 @@ def analyser_version(ia, ctx, version, animer=True):
         exemples = [d for d in desaccords if d["id"] in set(ids_a_corriger)][:12]
         retour, tentatives = None, 0
         for tentatives in (1, 2):
-            rep = ia.demander("docteur", "Diagnostic et correction", P.SYSTEME, P.docteur(spec, source, a_corriger, exemples, retour),
-                              demo=lambda: demo.docteur(version, source))
+            rep = ia.demander("docteur", "Diagnostic et correction", P.SYSTEME, P.docteur(sujet, a_corriger, exemples, retour),
+                              demo=demo.docteur(sujet))
             yield ev("journal", entree=ia.journal[-1])
             code = nettoyer_code(rep.get("code_corrige", ""))
-            verif = verifier_correction(code, ctx, source, ids_a_corriger, ids_accord)
+            verif = verifier_correction(code, ctx, sujet, ids_a_corriger, ids_accord)
             if verif["accepte"]:
                 break
             retour = verif["message"]
-        correction = {"diagnostics": rep.get("diagnostics", []), "diff": calculer_diff(source, code), "code": code,
+        correction = {"diagnostics": rep.get("diagnostics", []), "diff": calculer_diff(sujet.source, code), "code": code,
                       "verification": verif, "tentatives": tentatives}
         if verif["accepte"]:
             code_final = code
@@ -215,28 +224,28 @@ def analyser_version(ia, ctx, version, animer=True):
     # ---- 6. Synthèse
     techniques_de = {c["id"]: c["techniques"] for c in ctx.cas}
     for d in defauts:
-        d["trouve_par"] = sorted({t for i in d["cas"] for t in techniques_de.get(i, [])}, key=ORDRE.index)
+        d["trouve_par"] = sorted({tq for i in d["cas"] for tq in techniques_de.get(i, [])}, key=ORDRE.index)
     ids_desaccord = {d["id"] for d in desaccords}
     stats_techniques = [{
         **tech,
         "nb_cas": sum(1 for c in ctx.cas if tech["id"] in c["techniques"]),
         "nb_desaccords": sum(1 for c in ctx.cas if tech["id"] in c["techniques"] and c["id"] in ids_desaccord),
     } for tech in TECHNIQUES]
-    vt_avant = verite_terrain(source, ctx.cas)
-    vt_apres = verite_terrain(code_final, ctx.cas)
     resume = {
-        "version": version, "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "sujet": {k: v for k, v in sujet.public().items() if k not in ("source", "spec")},
+        "version": sujet.version, "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "mode": ia.fournisseur, "modele": ia.modele, "roles": ia.roles(),
         "nb_cas": len(ctx.cas), "techniques": stats_techniques,
         "nb_desaccords": len(desaccords),
         "defauts": defauts, "synthese_arbitre": synthese,
         "nb_defauts_programme": len(a_corriger),
         "corrige": bool(correction and correction["verification"]["accepte"]),
-        "tests_manuels_avant": {k: tm_avant[k] for k in ("total", "reussis", "echecs")},
+        "tests_manuels_avant": ({k: tm_avant[k] for k in ("total", "reussis", "echecs")} if tm_avant else None),
         "tests_manuels_apres": (correction["verification"]["tests_manuels"] if correction else None),
         "verification": correction["verification"] if correction else None,
-        "verite_avant": vt_avant, "verite_apres": vt_apres,
-        "bugs_injectes": [{"id": b, **{k: catalogue.BUGS[b][k] for k in ("titre", "regle", "gravite")}} for b in version["bugs"]],
+        "verite_avant": verite_terrain(sujet.source, sujet, ctx.cas),
+        "verite_apres": verite_terrain(code_final, sujet, ctx.cas),
+        "bugs_injectes": [{"id": b, **{k: sujet.bugs[b][k] for k in ("titre", "regle", "gravite")}} for b in sujet.version["bugs"]],
         "appels_ia": len(ia.journal), "duree": round(time.time() - debut, 1),
     }
     yield ev("etape", id="synthese", statut="termine")
@@ -251,15 +260,16 @@ def sauvegarder(resume, journal, nom):
     return f.name
 
 
-def flux_analyse(version_id):
-    ia = IA()
-    version = catalogue.version(version_id)
-    yield ev("debut", version=version, mode=ia.fournisseur, modele=ia.modele, roles=ia.roles(), techniques=TECHNIQUES,
-             source=catalogue.source_version(version_id))
+def flux_analyse(fabriquer_sujet):
+    """Analyse complète d'un sujet. `fabriquer_sujet` est appelé ici pour que ses erreurs s'affichent proprement."""
     try:
-        ctx = yield from preparer(ia)
-        resume = yield from analyser_version(ia, ctx, version)
-        yield ev("fin", fichier=sauvegarder(resume, ia.journal, f"analyse_{version_id}"))
+        ia = IA()
+        sujet = fabriquer_sujet()
+        yield ev("debut", sujet=sujet.public(), version=sujet.version, mode=ia.fournisseur, modele=ia.modele,
+                 roles=ia.roles(), techniques=TECHNIQUES, source=sujet.source)
+        ctx = yield from preparer(ia, sujet)
+        resume = yield from analyser_version(ia, ctx, sujet)
+        yield ev("fin", fichier=sauvegarder(resume, ia.journal, f"analyse_{sujet.id}_{sujet.version['id']}"))
     except Exception as e:  # noqa: BLE001 - toute erreur est affichée proprement dans l'interface
         yield ev("erreur", message=f"{type(e).__name__} : {e}")
 
@@ -274,20 +284,23 @@ def _filtrer(gen, garder):
             yield e
 
 
-def flux_banc():
-    """Banc d'évaluation : toutes les versions, tests manuels contre VeriTwin."""
-    ia = IA()
-    yield ev("debut_banc", mode=ia.fournisseur, modele=ia.modele, roles=ia.roles(), versions=catalogue.VERSIONS, techniques=TECHNIQUES)
+def flux_banc(ex_id):
+    """Banc d'évaluation d'un exemple : toutes ses versions, tests manuels contre VeriTwin."""
     try:
-        ctx = yield from _filtrer(preparer(ia), {"etape", "journal"})
+        ia = IA()
+        ex = catalogue.exemple(ex_id)
+        yield ev("debut_banc", exemple=ex_id, nom=ex.NOM, mode=ia.fournisseur, modele=ia.modele, roles=ia.roles(),
+                 versions=ex.VERSIONS, techniques=TECHNIQUES)
+        ctx = yield from _filtrer(preparer(ia, catalogue.sujet_exemple(ex_id, ex.VERSIONS[0]["id"])), {"etape", "journal"})
         lignes = []
-        for v in catalogue.VERSIONS:
+        for v in ex.VERSIONS:
             yield ev("banc_version", id=v["id"])
-            r = yield from _filtrer(analyser_version(ia, ctx, v, animer=False), {"journal"})
+            sujet = catalogue.sujet_exemple(ex_id, v["id"])
+            r = yield from _filtrer(analyser_version(ia, ctx, sujet, animer=False), {"journal"})
+            tm = r["tests_manuels_avant"]
             ligne = {
                 "id": v["id"], "nom": v["nom"], "bugs": r["bugs_injectes"],
-                "manuels_detecte": r["tests_manuels_avant"]["echecs"] > 0,
-                "manuels": r["tests_manuels_avant"],
+                "manuels_detecte": bool(tm and tm["echecs"] > 0), "manuels": tm,
                 "veritwin_detecte": r["nb_defauts_programme"] > 0,
                 "techniques": {t["id"]: t["nb_desaccords"] > 0 and r["nb_defauts_programme"] > 0 for t in r["techniques"]},
                 "nb_desaccords": r["nb_desaccords"], "nb_defauts": r["nb_defauts_programme"],
@@ -295,7 +308,7 @@ def flux_banc():
             }
             lignes.append(ligne)
             yield ev("banc_ligne", data=ligne)
-        f = sauvegarder({"banc": lignes}, ia.journal, "banc")
+        f = sauvegarder({"exemple": ex_id, "banc": lignes}, ia.journal, f"banc_{ex_id}")
         yield ev("fin_banc", fichier=f, appels_ia=len(ia.journal))
     except Exception as e:  # noqa: BLE001
         yield ev("erreur", message=f"{type(e).__name__} : {e}")
