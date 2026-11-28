@@ -1,4 +1,4 @@
-"""Configuration : lue depuis le fichier .env à la racine du projet."""
+"""Configuration : lue depuis le fichier .env à la racine du projet (voir .env.example)."""
 import os
 from pathlib import Path
 
@@ -19,28 +19,8 @@ def _charger_env():
 
 _charger_env()
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
-# VERITWIN_MODE=demo force le mode démonstration (réponses IA préenregistrées)
-MODE_FORCE = os.environ.get("VERITWIN_MODE", "").lower()
-# Réutiliser les réponses IA déjà obtenues (rend la démo reproductible et hors ligne)
+# Réutiliser les réponses IA déjà obtenues (démo reproductible, et possible hors ligne)
 UTILISER_CACHE = os.environ.get("VERITWIN_CACHE", "1") != "0"
 
 CACHE_DIR = ROOT / "cache"
 RAPPORTS_DIR = ROOT / "rapports"
-
-
-def fournisseur():
-    if MODE_FORCE == "demo":
-        return "demo"
-    if GEMINI_API_KEY:
-        return "gemini"
-    if GROQ_API_KEY:
-        return "groq"
-    return "demo"
-
-
-def modele():
-    return {"gemini": GEMINI_MODEL, "groq": GROQ_MODEL}.get(fournisseur(), "réponses préenregistrées")

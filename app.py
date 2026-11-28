@@ -5,6 +5,7 @@ from flask import Flask, Response, jsonify, request, send_from_directory, stream
 
 from sut import catalogue
 from veritwin import config
+from veritwin.llm import ErreurIA, IA
 from veritwin.pipeline import flux_analyse, flux_banc
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -24,10 +25,18 @@ def accueil():
     return send_from_directory("static", "index.html")
 
 
+def etat_ia():
+    try:
+        ia = IA()
+        return {"mode": ia.fournisseur, "modele": ia.modele, "roles": ia.roles(), "erreur": None}
+    except ErreurIA as e:
+        return {"mode": "erreur", "modele": "", "roles": {}, "erreur": str(e)}
+
+
 @app.get("/api/config")
 def api_config():
     return jsonify({
-        "mode": config.fournisseur(), "modele": config.modele(),
+        **etat_ia(),
         "versions": catalogue.VERSIONS, "spec": catalogue.SPEC,
         "tests_manuels": (config.ROOT / "sut" / "tests_manuels.py").read_text(encoding="utf-8"),
     })
@@ -49,5 +58,11 @@ def api_banc():
 
 
 if __name__ == "__main__":
-    print(f"\n  VeriTwin  ->  http://localhost:5000   (IA : {config.fournisseur()} / {config.modele()})\n")
+    e = etat_ia()
+    print("\n  VeriTwin  ->  http://localhost:5000")
+    if e["erreur"]:
+        print(f"  Problème de configuration IA : {e['erreur']}")
+    for role, desc in e["roles"].items():
+        print(f"    {role:8} : {desc}")
+    print()
     app.run(host="127.0.0.1", port=5000, debug=False, threaded=True)

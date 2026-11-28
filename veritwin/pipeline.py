@@ -66,7 +66,7 @@ def preparer(ia):
     # ---- 1. Le Testeur IA conçoit les cas de test (techniques du Ch. IV)
     yield ev("etape", id="testeur", statut="en_cours")
     t = time.time()
-    analyse = ia.demander("Testeur : conception des tests", P.SYSTEME, P.testeur(spec), demo=demo.testeur)
+    analyse = ia.demander("testeur", "Conception des tests", P.SYSTEME, P.testeur(spec), demo=demo.testeur)
     yield ev("journal", entree=ia.journal[-1])
     yield ev("analyse", data=analyse)
     cas = fusionner([cas_du_testeur(analyse), cas_limites_combinees(analyse), cas_hasard()])
@@ -80,7 +80,7 @@ def preparer(ia):
     t = time.time()
     code, choix, erreur, res = None, [], None, None
     for _ in range(2):
-        rep = ia.demander("Génération du jumeau", P.SYSTEME, P.jumeau(spec, erreur), demo=demo.jumeau)
+        rep = ia.demander("jumeau", "Génération du jumeau", P.SYSTEME, P.jumeau(spec, erreur), demo=demo.jumeau)
         yield ev("journal", entree=ia.journal[-1])
         code, choix = nettoyer_code(rep.get("code", "")), rep.get("choix", [])
         try:
@@ -163,7 +163,7 @@ def analyser_version(ia, ctx, version, animer=True):
         yield ev("etape", id="arbitre", statut="en_cours")
         t = time.time()
         ech = echantillonner(desaccords)
-        verdict = ia.demander("Arbitrage des désaccords", P.SYSTEME, P.arbitre(spec, source, ctx.jumeau, ech),
+        verdict = ia.demander("arbitre", "Arbitrage des désaccords", P.SYSTEME, P.arbitre(spec, source, ctx.jumeau, ech),
                               demo=lambda: demo.arbitre(version, desaccords))
         yield ev("journal", entree=ia.journal[-1])
         ids_valides = {d["id"] for d in desaccords}
@@ -195,7 +195,7 @@ def analyser_version(ia, ctx, version, animer=True):
         exemples = [d for d in desaccords if d["id"] in set(ids_a_corriger)][:12]
         retour, tentatives = None, 0
         for tentatives in (1, 2):
-            rep = ia.demander("Diagnostic et correction", P.SYSTEME, P.docteur(spec, source, a_corriger, exemples, retour),
+            rep = ia.demander("docteur", "Diagnostic et correction", P.SYSTEME, P.docteur(spec, source, a_corriger, exemples, retour),
                               demo=lambda: demo.docteur(version, source))
             yield ev("journal", entree=ia.journal[-1])
             code = nettoyer_code(rep.get("code_corrige", ""))
@@ -226,7 +226,7 @@ def analyser_version(ia, ctx, version, animer=True):
     vt_apres = verite_terrain(code_final, ctx.cas)
     resume = {
         "version": version, "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
-        "mode": ia.fournisseur, "modele": ia.modele,
+        "mode": ia.fournisseur, "modele": ia.modele, "roles": ia.roles(),
         "nb_cas": len(ctx.cas), "techniques": stats_techniques,
         "nb_desaccords": len(desaccords),
         "defauts": defauts, "synthese_arbitre": synthese,
@@ -254,7 +254,7 @@ def sauvegarder(resume, journal, nom):
 def flux_analyse(version_id):
     ia = IA()
     version = catalogue.version(version_id)
-    yield ev("debut", version=version, mode=ia.fournisseur, modele=ia.modele, techniques=TECHNIQUES,
+    yield ev("debut", version=version, mode=ia.fournisseur, modele=ia.modele, roles=ia.roles(), techniques=TECHNIQUES,
              source=catalogue.source_version(version_id))
     try:
         ctx = yield from preparer(ia)
@@ -277,7 +277,7 @@ def _filtrer(gen, garder):
 def flux_banc():
     """Banc d'évaluation : toutes les versions, tests manuels contre VeriTwin."""
     ia = IA()
-    yield ev("debut_banc", mode=ia.fournisseur, modele=ia.modele, versions=catalogue.VERSIONS, techniques=TECHNIQUES)
+    yield ev("debut_banc", mode=ia.fournisseur, modele=ia.modele, roles=ia.roles(), versions=catalogue.VERSIONS, techniques=TECHNIQUES)
     try:
         ctx = yield from _filtrer(preparer(ia), {"etape", "journal"})
         lignes = []
