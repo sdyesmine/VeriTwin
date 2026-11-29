@@ -20,7 +20,7 @@ from sut import catalogue
 from . import config, demo
 from . import prompts as P
 from .llm import IA
-from .runner import ErreurExecution, executer, executer_tests_manuels, formater, identiques
+from .runner import ErreurExecution, executer, formater, identiques
 from .testeur import ORDRE, TECHNIQUES, concevoir
 
 
@@ -55,6 +55,70 @@ def calculer_diff(avant, apres):
         t = "info" if l.startswith("@@") else {"+": "ajout", "-": "retrait"}.get(l[:1], "contexte")
         lignes.append({"t": t, "texte": l})
     return lignes
+
+
+NB_ARBITRES = 3   # vote majoritaire : une erreur isolée d'un arbitre est écartée par les deux autres
+
+
+def _regle(r):
+    """« R2, R3 » ou « r2 » -> « R2 » : on garde la première règle citée."""
+    m = re.search(r"R\s*(\d+)", str(r or ""), re.I)
+    return f"R{m.group(1)}" if m else "?"
+
+
+def normaliser_verdict(rep, ids_valides):
+    """Remet la réponse d'un arbitre dans une forme sûre (l'IA peut renvoyer une liste, des numéros en texte…)."""
+    if isinstance(rep, list):
+        rep = rep[0] if rep and isinstance(rep[0], dict) else {"defauts": rep}
+    defauts = []
+    for x in rep.get("defauts", []) if isinstance(rep, dict) else []:
+        if not isinstance(x, dict):
+            continue
+        cas_ids = [int(s) for s in (str(i).strip().lstrip("#") for i in x.get("cas", []))
+                   if s.isdigit() and int(s) in ids_valides]
+        defauts.append({
+            "titre": x.get("titre", "Défaut"), "regle": _regle(x.get("regle")),
+            "coupable": x.get("coupable") if x.get("coupable") in ("programme", "jumeau", "specification") else "programme",
+            "gravite": x.get("gravite") if x.get("gravite") in ("critique", "majeure", "mineure") else "majeure",
+            "explication": x.get("explication", ""), "cas": cas_ids,
+            "attendu_exemple": str(x.get("attendu_exemple", "")), "obtenu_exemple": str(x.get("obtenu_exemple", "")),
+        })
+    return {"defauts": defauts, "synthese": rep.get("synthese", "") if isinstance(rep, dict) else ""}
+
+
+def voter(verdicts):
+    """Garde, pour chaque règle, le coupable désigné par la majorité des arbitres.
+
+    Les défauts d'une même règle et d'un même coupable sont regroupés (pas de doublon) ;
+    un avis minoritaire (par exemple un seul arbitre qui accuse le jumeau) est écarté.
+    """
+    majorite = len(verdicts) // 2 + 1
+    groupes = {}
+    for v in verdicts:
+        vus = set()
+        for d in v["defauts"]:
+            cle = (d["regle"], d["coupable"])
+            g = groupes.setdefault(cle, {"votes": 0, "defauts": []})
+            if cle not in vus:          # un arbitre ne vote qu'une fois par (règle, coupable)
+                g["votes"] += 1
+                vus.add(cle)
+            g["defauts"].append(d)
+    retenus = []
+    for (regle, coupable), g in groupes.items():
+        if g["votes"] < majorite:
+            continue
+        # sur une même règle, le programme et le jumeau ne peuvent pas être coupables à la fois :
+        # on garde le plus voté (en cas d'égalité, le programme)
+        rival = groupes.get((regle, "jumeau" if coupable == "programme" else "programme"))
+        if coupable == "jumeau" and rival and rival["votes"] >= g["votes"]:
+            continue
+        if coupable == "programme" and rival and rival["votes"] > g["votes"]:
+            continue
+        premier = g["defauts"][0]
+        retenus.append({**premier, "cas": sorted({i for d in g["defauts"] for i in d["cas"]}),
+                        "votes": f"{g['votes']}/{len(verdicts)}"})
+    ordre = {"programme": 0, "specification": 1, "jumeau": 2}
+    return sorted(retenus, key=lambda d: (ordre[d["coupable"]], d["regle"]))
 
 
 class Contexte:
@@ -106,24 +170,19 @@ def verifier_correction(code, ctx, sujet, ids_a_corriger, ids_accord):
         res = executer(code, sujet, ctx.cas)
     except ErreurExecution as e:
         return {"accepte": False, "message": f"Le code corrigé ne s'exécute pas : {e}", "confirmation": [0, len(ids_a_corriger)],
-                "regression": [0, len(ids_accord)], "tests_manuels": None}
+                "regression": [0, len(ids_accord)]}
     par_id = {c["id"]: (r, j) for c, r, j in zip(ctx.cas, res, ctx.res_jumeau)}
     conf_ok = sum(1 for i in ids_a_corriger if identiques(*par_id[i]))
     reg_ko = [i for i in ids_accord if not identiques(*par_id[i])]
-    tm = executer_tests_manuels(code, sujet.tests_manuels)
-    tm_ok = tm is None or (tm["echecs"] == 0 and tm["total"] > 0)
-    accepte = conf_ok == len(ids_a_corriger) and not reg_ko and tm_ok
+    accepte = conf_ok == len(ids_a_corriger) and not reg_ko
     msgs = []
     if conf_ok < len(ids_a_corriger):
         restants = [i for i in ids_a_corriger if not identiques(*par_id[i])][:5]
         msgs.append(f"{len(ids_a_corriger) - conf_ok} cas défaillants ne sont pas corrigés (ex. cas {restants})")
     if reg_ko:
         msgs.append(f"{len(reg_ko)} cas qui fonctionnaient sont maintenant faux (régression)")
-    if tm and tm["echecs"]:
-        msgs.append(f"{tm['echecs']} test(s) manuel(s) échouent")
     return {"accepte": accepte, "message": " ; ".join(msgs) or "Toutes les vérifications réussissent.",
-            "confirmation": [conf_ok, len(ids_a_corriger)], "regression": [len(ids_accord) - len(reg_ko), len(ids_accord)],
-            "tests_manuels": tm}
+            "confirmation": [conf_ok, len(ids_a_corriger)], "regression": [len(ids_accord) - len(reg_ko), len(ids_accord)]}
 
 
 def verite_terrain(code, sujet, cas):
@@ -162,8 +221,6 @@ def analyser_version(ia, ctx, sujet, animer=True):
             lot, nouveaux = [], []
             if animer:
                 time.sleep(0.06)
-    tm_avant = executer_tests_manuels(sujet.source, sujet.tests_manuels)
-    yield ev("tests_manuels", data=tm_avant)
     yield ev("etape", id="execution", statut="termine", duree=round(time.time() - t, 1))
 
     # ---- 4. Arbitre
@@ -172,20 +229,18 @@ def analyser_version(ia, ctx, sujet, animer=True):
         yield ev("etape", id="arbitre", statut="en_cours")
         t = time.time()
         ech = echantillonner(desaccords)
-        verdict = ia.demander("arbitre", "Arbitrage des désaccords", P.SYSTEME, P.arbitre(sujet, ctx.jumeau, ech),
-                              demo=demo.arbitre(sujet, desaccords))
-        yield ev("journal", entree=ia.journal[-1])
         ids_valides = {d["id"] for d in desaccords}
-        for x in verdict.get("defauts", []):
-            cas_ids = [int(s) for s in (str(i).strip().lstrip("#") for i in x.get("cas", []))
-                       if s.isdigit() and int(s) in ids_valides]
-            defauts.append({
-                "titre": x.get("titre", "Défaut"), "regle": x.get("regle", "?"),
-                "coupable": x.get("coupable") if x.get("coupable") in ("programme", "jumeau", "specification") else "programme",
-                "gravite": x.get("gravite", "majeure"), "explication": x.get("explication", ""),
-                "cas": cas_ids, "attendu_exemple": str(x.get("attendu_exemple", "")), "obtenu_exemple": str(x.get("obtenu_exemple", "")),
-            })
-        synthese = verdict.get("synthese", "")
+        # Vote : plusieurs arbitres indépendants (une seule fois en mode démo, dont la réponse est fixe)
+        votants = 1 if ia.par_role.get("arbitre", ia.defaut).est_demo else NB_ARBITRES
+        verdicts = []
+        for n in range(1, votants + 1):
+            rep = ia.demander("arbitre", f"Arbitrage des désaccords (arbitre {n}/{votants})", P.SYSTEME,
+                              P.arbitre(sujet, ctx.jumeau, ech, n), demo=demo.arbitre(sujet, desaccords))
+            yield ev("journal", entree=ia.journal[-1])
+            verdicts.append(normaliser_verdict(rep, ids_valides))
+        defauts = voter(verdicts)
+        synthese = (f"{votants} arbitres indépendants ont voté ; seuls les défauts retenus par la majorité sont gardés."
+                    if votants > 1 else verdicts[0]["synthese"])
         yield ev("verdict", defauts=defauts, synthese=synthese, analyses=len(ech), total=len(desaccords))
         yield ev("etape", id="arbitre", statut="termine", duree=round(time.time() - t, 1))
     else:
@@ -197,9 +252,13 @@ def analyser_version(ia, ctx, sujet, animer=True):
     if a_corriger:
         yield ev("etape", id="docteur", statut="en_cours")
         t = time.time()
-        ids_autres = {i for d in defauts if d["coupable"] != "programme" for i in d["cas"]}
         ids_desaccord = {d["id"] for d in desaccords}
-        ids_a_corriger = sorted(ids_desaccord - ids_autres)
+        # Test de confirmation : uniquement les cas que les arbitres ont jugés comme des défauts du programme.
+        # (Les désaccords non examinés peuvent venir d'une erreur du jumeau : on ne les impose pas.)
+        ids_a_corriger = sorted({i for d in a_corriger for i in d["cas"]})
+        if not ids_a_corriger:   # l'arbitre n'a cité aucun cas : on reprend tous les désaccords non attribués ailleurs
+            ids_autres = {i for d in defauts if d["coupable"] != "programme" for i in d["cas"]}
+            ids_a_corriger = sorted(ids_desaccord - ids_autres)
         ids_accord = [c["id"] for c in ctx.cas if c["id"] not in ids_desaccord]
         exemples = [d for d in desaccords if d["id"] in set(ids_a_corriger)][:12]
         retour, tentatives = None, 0
@@ -240,8 +299,6 @@ def analyser_version(ia, ctx, sujet, animer=True):
         "defauts": defauts, "synthese_arbitre": synthese,
         "nb_defauts_programme": len(a_corriger),
         "corrige": bool(correction and correction["verification"]["accepte"]),
-        "tests_manuels_avant": ({k: tm_avant[k] for k in ("total", "reussis", "echecs")} if tm_avant else None),
-        "tests_manuels_apres": (correction["verification"]["tests_manuels"] if correction else None),
         "verification": correction["verification"] if correction else None,
         "verite_avant": verite_terrain(sujet.source, sujet, ctx.cas),
         "verite_apres": verite_terrain(code_final, sujet, ctx.cas),
@@ -285,7 +342,7 @@ def _filtrer(gen, garder):
 
 
 def flux_banc(ex_id):
-    """Banc d'évaluation d'un exemple : toutes ses versions, tests manuels contre VeriTwin."""
+    """Banc d'évaluation d'un exemple : toutes ses versions, dont certaines avec des bugs cachés."""
     try:
         ia = IA()
         ex = catalogue.exemple(ex_id)
@@ -297,14 +354,14 @@ def flux_banc(ex_id):
             yield ev("banc_version", id=v["id"])
             sujet = catalogue.sujet_exemple(ex_id, v["id"])
             r = yield from _filtrer(analyser_version(ia, ctx, sujet, animer=False), {"journal"})
-            tm = r["tests_manuels_avant"]
             ligne = {
                 "id": v["id"], "nom": v["nom"], "bugs": r["bugs_injectes"],
-                "manuels_detecte": bool(tm and tm["echecs"] > 0), "manuels": tm,
                 "veritwin_detecte": r["nb_defauts_programme"] > 0,
                 "techniques": {t["id"]: t["nb_desaccords"] > 0 and r["nb_defauts_programme"] > 0 for t in r["techniques"]},
                 "nb_desaccords": r["nb_desaccords"], "nb_defauts": r["nb_defauts_programme"],
-                "corrige": r["corrige"], "verite_apres": r["verite_apres"], "duree": r["duree"],
+                # « corrigé » = le code final est identique à la version correcte sur tous les cas
+                "corrige": bool(r["corrige"] and r["verite_apres"] and r["verite_apres"][0] == r["verite_apres"][1]),
+                "verite_apres": r["verite_apres"], "duree": r["duree"],
             }
             lignes.append(ligne)
             yield ev("banc_ligne", data=ligne)

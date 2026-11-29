@@ -76,11 +76,11 @@ Réponds avec ce JSON :
 {{"code": "<le code Python complet>", "choix": ["hypothèses d'interprétation que tu as faites"]}}"""
 
 
-def arbitre(sujet, code_jumeau, desaccords):
+def arbitre(sujet, code_jumeau, desaccords, numero=1):
     lignes = "\n".join(
         f"#{d['id']} : {entrees_texte(d['entrees'])} -> programme = {d['programme']} | jumeau = {d['jumeau']}"
         for d in desaccords)
-    return f"""RÔLE : Arbitre (oracle de test).
+    return f"""RÔLE : Arbitre n°{numero} (oracle de test). Tu juges seul, sans connaître l'avis des autres arbitres.
 
 Deux implémentations de la même spécification donnent des résultats différents.
 Pour chaque désaccord, détermine QUI a raison en recalculant le résultat attendu
@@ -100,7 +100,7 @@ JUMEAU (écrit par une IA à partir de la spécification) :
 DÉSACCORDS OBSERVÉS :
 {lignes}
 
-Regroupe les désaccords qui ont la MÊME cause racine en un seul défaut.
+Regroupe les désaccords qui ont la MÊME cause racine en un seul défaut (une même ligne de code fautive = un seul défaut).
 - "coupable" : "programme" (le programme viole la spécification), "jumeau" (le jumeau s'est trompé)
   ou "specification" (la spécification est ambiguë : les deux lectures sont défendables).
 - Accuse le programme SEULEMENT si une règle écrite de la spécification est violée.

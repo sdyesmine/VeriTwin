@@ -45,7 +45,7 @@ def sujet_exemple(ex_id, vid):
     source = source_version(ex_id, vid)
     fonction, params = analyser_signature(source, ex.FONCTION)
     return Sujet(id=ex.ID, nom=ex.NOM, domaine=ex.DOMAINE, spec=ex.SPEC, source=source, fonction=fonction,
-                 params=params, version=v, reference=ex.REFERENCE, tests_manuels=ex.TESTS_MANUELS,
+                 params=params, version=v, reference=ex.REFERENCE,
                  bugs=ex.BUGS, demo=importlib.import_module(f"sut.exemples.{ex_id}.demo"))
 
 
@@ -66,8 +66,7 @@ def lister():
         _, params = analyser_signature(ex.REFERENCE, ex.FONCTION)
         out.append({"id": i, "nom": ex.NOM, "domaine": ex.DOMAINE, "fonction": ex.FONCTION, "params": params,
                     "signature": f"{ex.FONCTION}({', '.join(params)})", "spec": ex.SPEC,
-                    "versions": ex.VERSIONS,
-                    "tests_manuels": ex.TESTS_MANUELS.read_text(encoding="utf-8")})
+                    "versions": ex.VERSIONS})
     return out
 
 

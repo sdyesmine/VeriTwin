@@ -8,7 +8,6 @@ NOM = "Moyenne et mention"
 DOMAINE = "Calcul de la moyenne et de la mention d'un étudiant"
 FONCTION = "calculer_mention"
 SPEC = (ICI / "spec.md").read_text(encoding="utf-8")
-TESTS_MANUELS = ICI / "tests_manuels.py"
 
 REFERENCE = '''"""Calcul de la moyenne et de la mention."""
 from decimal import Decimal, ROUND_HALF_UP

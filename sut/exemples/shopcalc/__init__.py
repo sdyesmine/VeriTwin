@@ -8,7 +8,6 @@ NOM = "ShopCalc"
 DOMAINE = "Calcul du prix d'une commande en ligne"
 FONCTION = "calculer_prix"
 SPEC = (ICI / "spec.md").read_text(encoding="utf-8")
-TESTS_MANUELS = ICI / "tests_manuels.py"
 
 REFERENCE = '''"""ShopCalc - module de tarification."""
 from decimal import Decimal, ROUND_HALF_UP

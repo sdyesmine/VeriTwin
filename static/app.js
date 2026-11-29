@@ -20,7 +20,6 @@ const ROLES = { testeur: "Testeur", jumeau: "Jumeau", arbitre: "Arbitre", docteu
 const GRAVITE = { critique: "ko", majeure: "warn", mineure: "" };
 const COURT = { partitions: "Partitions", limites: "Limites", decision: "Décision", erreur: "Erreur", hasard: "Hasard" };
 const COUPABLE = { programme: "Programme en cause", jumeau: "Jumeau en cause", specification: "Spécification ambiguë" };
-const TITRES = ["", "Préparer les tests", "Écrire le jumeau", "Comparer", "Juger", "Réparer", "Résultat"];
 const ETAPE_ECRAN = { testeur: 1, jumeau: 2, execution: 3, arbitre: 4, docteur: 5, synthese: 6 };
 
 const state = {
@@ -97,10 +96,8 @@ async function chargerConfig() {
 
   const ex = c.exemples.map((e) => `<option value="${esc(e.id)}">${esc(e.nom)}</option>`).join("");
   $("#banc-exemple").innerHTML = ex;
-  $("#spec-exemple").innerHTML = ex;
   renderCartesProgrammes();
   choisirProgramme(c.exemples[0].id);
-  majSpec();
 }
 
 function renderRoles(roles) {
@@ -150,14 +147,6 @@ function majDescription() {
   $("#version-desc").hidden = true;
 }
 
-function majSpec() {
-  const ex = state.exemples.find((e) => e.id === $("#spec-exemple").value);
-  if (!ex) return;
-  $("#spec-version").innerHTML = ex.versions.map((v) => `<option value="${esc(v.id)}">${esc(v.nom)}</option>`).join("");
-  $("#spec-content").innerHTML = markdown(ex.spec);
-  afficherCodeSpec();
-}
-const exempleCourant = (sel) => state.exemples.find((e) => e.id === $(sel).value);
 
 /* ---------------------------------------------------------------- Parcours : navigation */
 function allerA(n) {
@@ -202,7 +191,7 @@ function reinitialiserParcours() {
   $("#alert-parcours").hidden = true;
   $$("#etapes li").forEach((li) => { li.className = ""; $("small", li).textContent = "En attente"; });
   $$(".ecran").forEach((e) => { $(".attente", e).hidden = false; $(".contenu", e).hidden = true; });
-  ["#e3-exemples", "#mosaic", "#tbl-desacc", "#list-manuels", "#e4-defauts", "#e5-diagnostics", "#diff", "#verif"].forEach((s) => ($(s).innerHTML = ""));
+  ["#e3-exemples", "#mosaic", "#tbl-desacc", "#e4-defauts", "#e5-diagnostics", "#diff", "#verif"].forEach((s) => ($(s).innerHTML = ""));
   $("#e5-grille").hidden = false;
   $("#e4-synthese").hidden = true;
   majDonut();
@@ -318,12 +307,6 @@ function finComparaison() {
   }
 }
 
-function renderTestsManuels(tm) {
-  $("#list-manuels").innerHTML = !tm
-    ? `<li><span class="muted">Pas de tests manuels pour du code fourni.</span></li>`
-    : tm.details.map((t) => `<li><span class="st ${t.ok ? "ok" : "ko"}">${t.ok ? ICON_OK : ICON_KO}</span><span>${esc(t.nom)}${t.ok ? "" : `<span class="msg">${esc(t.message)}</span>`}</span></li>`).join("");
-}
-
 /* ---------------------------------------------------------------- Écran 4 : arbitre */
 function renderEcran4(defauts, synthese, analyses, total) {
   const prog = defauts.filter((d) => d.coupable === "programme").length;
@@ -364,13 +347,12 @@ function renderEcran5(c) {
   renderDiff($("#diff"), c.diff);
   const plus = c.diff.filter((d) => d.t === "ajout").length, moins = c.diff.filter((d) => d.t === "retrait").length;
   $("#diff-stats").textContent = `−${moins} / +${plus}`;
-  const v = c.verification, tm = v.tests_manuels;
+  const v = c.verification;
   const ligne = (lbl, sub, ok, total) => `<div class="verif-row"><div><span class="lbl">${lbl}</span></div>
     <span class="badge ${ok === total ? "ok" : "ko"}">${ok} / ${total}</span></div>`;
   $("#verif").innerHTML =
     ligne("Test de confirmation", "Le bug a disparu : les cas qui échouaient sont maintenant justes", v.confirmation[0], v.confirmation[1]) +
     ligne("Test de régression", "Rien n'est cassé : les cas qui marchaient marchent toujours", v.regression[0], v.regression[1]) +
-    (tm ? ligne("Tests manuels", "La suite écrite à la main passe toujours", tm.reussis, tm.total) : "") +
     `<div class="verif-status ${v.accepte ? "ok" : "ko"}">${v.accepte ? "Correction acceptée" : "Correction refusée"}</div>`;
   marquerPret(5);
 }
@@ -398,20 +380,16 @@ function renderEcran6(r) {
     texte = "La correction proposée n'a pas passé toutes les vérifications : le code d'origine est conservé.";
   }
   $("#verdict").innerHTML = `<div class="verdict-icon ${icone}">${icone === "ko" ? '<svg viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></svg>' : '<svg viewBox="0 0 20 20"><path d="M5 10.5l3.2 3.2L15 7"/></svg>'}</div>
-    <div><h3>${esc(titre)}</h3>${r.tests_manuels_avant && !r.tests_manuels_avant.echecs && r.nb_defauts_programme
-      ? `<p class="verdict-cle">Les tests manuels n'avaient rien détecté.</p>` : ""}</div>
+    <div><h3>${esc(titre)}</h3></div>
     <a class="btn" href="#rapport">Ouvrir le rapport</a>`;
 
-  const tm = r.tests_manuels_avant;
-  const tuileManuels = tm
-    ? `<div class="tuile"><div class="t-lbl">Tests manuels</div><div class="t-val">${tm.echecs} bug${tm.echecs > 1 ? "s" : ""} détecté${tm.echecs > 1 ? "s" : ""}</div></div>`
-    : `<div class="tuile"><div class="t-lbl">Tests manuels</div><div class="t-val">–</div></div>`;
   const tuileVT = `<div class="tuile accent"><div class="t-lbl">VeriTwin</div><div class="t-val">${plural(r.nb_defauts_programme, "défaut trouvé", "défauts trouvés")}</div></div>`;
   const vt = r.verite_apres;
   const tuileVerite = vt
     ? `<div class="tuile"><div class="t-lbl">Bugs réellement cachés</div><div class="t-val">${r.bugs_injectes.length}</div></div>`
     : `<div class="tuile"><div class="t-lbl">Correction</div><div class="t-val">${r.corrige ? "Validée" : "–"}</div></div>`;
-  $("#e6-tuiles").innerHTML = tuileManuels + tuileVT + tuileVerite;
+  const tuileCorr = `<div class="tuile"><div class="t-lbl">Correction</div><div class="t-val">${r.corrige ? "Validée" : r.nb_defauts_programme ? "Refusée" : "–"}</div></div>`;
+  $("#e6-tuiles").innerHTML = tuileVT + tuileVerite + tuileCorr;
 
   const max = Math.max(1, ...r.techniques.map((t) => t.nb_desaccords));
   $("#tech-bars").innerHTML = `<div class="bars">` +
@@ -467,7 +445,6 @@ async function lancerAnalyse() {
       case "jumeau": renderEcran2(e.code, e.choix || []); break;
       case "cas": preparerComparaison(e.liste); break;
       case "resultats": ajouterResultats(e.lot, e.desaccords); break;
-      case "tests_manuels": renderTestsManuels(e.data); break;
       case "verdict": state.verdict = e; renderEcran4(e.defauts, e.synthese, e.analyses, e.total); break;
       case "correction": state.correction = e; renderEcran5(e); break;
       case "synthese": state.resume = e.data; renderEcran6(e.data); break;
@@ -508,7 +485,7 @@ function lancerBanc() {
   const es = new EventSource(`/api/banc?exemple=${encodeURIComponent($("#banc-exemple").value)}`);
   const fin = () => { es.close(); btn.disabled = false; $("span", btn).textContent = "Relancer le banc"; };
 
-  const tete = () => `<tr><th>Version</th><th>Bugs injectés</th><th>Tests manuels</th><th class="th-group">VeriTwin</th><th>Corrigé</th>
+  const tete = () => `<tr><th>Version</th><th>Bugs injectés</th><th class="th-group">VeriTwin</th><th>Corrigé</th>
     ${techniques.map((t) => `<th title="${esc(t.nom)}">${esc(COURT[t.id] || t.nom)}</th>`).join("")}<th class="num">Durée</th></tr>`;
   const marque = (b) => (b ? '<span class="yes" title="oui"></span>' : '<span class="no" title="non"></span>');
 
@@ -518,7 +495,7 @@ function lancerBanc() {
       const nom = `<div class="v-id">${esc(v.id)}</div><div class="v-nom">${esc(v.nom.split(" — ")[1] || "")}</div>`;
       if (!l) return `<tr class="${v.id === enCours ? "running" : ""}"><td>${nom}</td><td class="muted">${v.id === enCours ? "Analyse en cours" : "En attente"}</td>${"<td></td>".repeat(3 + techniques.length)}<td></td></tr>`;
       return `<tr><td>${nom}</td><td>${l.bugs.length ? l.bugs.map((b) => `<span class="chip" title="${esc(b.titre)}">${esc(b.id)} · ${esc(b.regle)}</span>`).join("") : '<span class="muted">aucun</span>'}</td>
-        <td>${marque(l.manuels_detecte)}</td><td>${marque(l.veritwin_detecte)}</td><td>${l.bugs.length ? marque(l.corrige) : '<span class="muted small">–</span>'}</td>
+        <td>${marque(l.veritwin_detecte)}</td><td>${l.bugs.length ? marque(l.corrige) : '<span class="muted small">–</span>'}</td>
         ${techniques.map((t) => `<td>${marque(l.techniques[t.id])}</td>`).join("")}<td class="num">${String(l.duree).replace(".", ",")} s</td></tr>`;
     }).join("");
   };
@@ -545,13 +522,12 @@ function resumeBanc(lignes, techniques) {
   const n = bug.length;
   const compte = (f) => bug.filter(f).length;
   $("#banc-kpis").hidden = false;
-  $("#banc-k-manuels").textContent = `${compte((l) => l.manuels_detecte)} / ${n}`;
   $("#banc-k-vt").textContent = `${compte((l) => l.veritwin_detecte)} / ${n}`;
   $("#banc-k-corr").textContent = `${compte((l) => l.corrige)} / ${n}`;
   const fp = ref.filter((l) => l.veritwin_detecte).length;
   $("#banc-k-fp").textContent = fp; $("#banc-k-fp").className = `kpi-value ${fp ? "ko" : "ok"}`;
 
-  const series = [["Tests manuels", compte((l) => l.manuels_detecte), true], ["VeriTwin (toutes techniques)", compte((l) => l.veritwin_detecte), false],
+  const series = [["VeriTwin (toutes techniques)", compte((l) => l.veritwin_detecte), false],
     ...techniques.map((t) => [t.nom, compte((l) => l.techniques[t.id]), !t.ia])];
   $("#banc-chart-card").hidden = false;
   $("#banc-chart").innerHTML = `<div class="bars">${series.map(([nom, v, gris]) => `<div class="bar-row"><span>${esc(nom)}</span>
@@ -559,70 +535,53 @@ function resumeBanc(lignes, techniques) {
     <span class="bar-val">${v} / ${n}</span></div>`).join("")}</div>`;
 }
 
-/* ---------------------------------------------------------------- Spécification */
-let ongletSpec = "source";
-async function afficherCodeSpec() {
-  const vid = $("#spec-version").value;
-  $("#spec-version-wrap").hidden = ongletSpec !== "source";
-  const ex = exempleCourant("#spec-exemple");
-  if (ongletSpec === "manuels") {
-    $("#spec-code-title").textContent = "tests_manuels.py";
-    renderCode($("#spec-code"), ex.tests_manuels);
-    return;
-  }
-  $("#spec-code-title").textContent = "Code source";
-  const r = await fetch(`/api/source/${encodeURIComponent(ex.id)}/${encodeURIComponent(vid)}`);
-  renderCode($("#spec-code"), (await r.json()).source);
-}
-
 /* ---------------------------------------------------------------- Rapport */
 function renderRapport() {
   const r = state.resume;
   if (!r) return;
-  const v = r.verification, tmA = r.tests_manuels_avant;
+  const v = r.verification;
   const prog = r.defauts.filter((d) => d.coupable === "programme");
   const autres = r.defauts.filter((d) => d.coupable !== "programme");
+  const vt = r.verite_apres;
+  const parfait = vt && vt[0] === vt[1];
+
+  const bref = [
+    prog.length ? `<b>${plural(prog.length, "bug trouvé", "bugs trouvés")}</b> : ${prog.map((d) => esc(d.titre)).join(" ; ")}.`
+      : "<b>Aucun bug trouvé</b> dans le programme.",
+    v ? (v.accepte ? "<b>Correction validée</b> : tous les cas fautifs sont réparés et rien d'autre n'est cassé."
+      : `<b>Correction refusée</b> : ${esc(v.message)}`) : "",
+    vt ? (parfait ? "Le code final est identique à la version correcte." : `Le code final est identique à la version correcte sur ${vt[0]} cas sur ${vt[1]}.`) : "",
+  ].filter(Boolean);
+
   $("#report").innerHTML = `
     <div class="report-head">
-      <div><h1>Rapport de synthèse de tests</h1><div class="r-sub">${esc(r.sujet.nom)} · ${esc(r.version.nom)} · ${esc(r.date)}</div></div>
+      <div><h1>Rapport de test</h1><div class="r-sub">${esc(r.sujet.nom)} · <code>${esc(r.sujet.signature)}</code> · ${esc(r.date)}</div></div>
       <img src="/static/logo.svg" alt="">
     </div>
 
-    <h2>1. Contexte</h2>
-    <p>Objet de test : ${esc(r.sujet.domaine.toLowerCase())}, fonction <code>${esc(r.sujet.signature)}</code>, version ${esc(r.version.id)} (${esc(r.version.desc)}). Base de test : la spécification fournie.</p>
-    <p>Méthode : test différentiel. Un jumeau, écrit par l'IA à partir de la seule spécification, sert d'oracle ; chaque désaccord est arbitré, puis corrigé et vérifié par des tests de confirmation et de régression.</p>
-    <table class="table"><tr><th>Rôle</th><th>Modèle</th></tr>${Object.entries(r.roles || {}).map(([k, d]) => `<tr><td>${ROLES[k] || esc(k)}</td><td class="mono">${esc(d)}</td></tr>`).join("")}</table>
+    <h2>En bref</h2>
+    <ul class="r-bref">${bref.map((b) => `<li>${b}</li>`).join("")}</ul>
 
-    <h2>2. Résultats</h2>
-    <div class="r-grid">
-      <div class="r-kpi"><b>${r.nb_cas}</b><span>cas de test exécutés</span></div>
-      <div class="r-kpi"><b>${r.nb_desaccords}</b><span>désaccords observés</span></div>
-      <div class="r-kpi"><b>${r.nb_defauts_programme}</b><span>défauts confirmés</span></div>
-      <div class="r-kpi"><b>${tmA ? `${tmA.reussis}/${tmA.total}` : "–"}</b><span>tests manuels réussis</span></div>
-    </div>
-    <table class="table" style="margin-top:14px"><tr><th>Technique</th><th class="num">Cas</th><th class="num">Désaccords révélés</th></tr>
-      ${r.techniques.map((t) => `<tr><td>${esc(t.nom)}</td><td class="num">${t.nb_cas}</td><td class="num">${t.nb_desaccords}</td></tr>`).join("")}</table>
+    <h2>Bugs trouvés</h2>
+    ${prog.length ? `<table class="table"><tr><th>Bug</th><th>Règle</th><th>Gravité</th><th>Exemple</th></tr>
+      ${prog.map((d) => `<tr><td><b>${esc(d.titre)}</b><div class="small muted">${esc(d.explication)}</div></td>
+        <td>${esc(d.regle)}</td><td>${esc(d.gravite)}</td>
+        <td class="small">attendu : ${esc(d.attendu_exemple)}<br>obtenu : ${esc(d.obtenu_exemple)}</td></tr>`).join("")}</table>`
+      : "<p>Aucun bug du programme.</p>"}
 
-    <h2>3. Défauts</h2>
-    ${prog.length ? `<table class="table"><tr><th>Défaut</th><th>Règle</th><th>Gravité</th><th class="num">Cas</th></tr>
-      ${prog.map((d) => `<tr><td><b>${esc(d.titre)}</b><div class="small muted">${esc(d.explication)}</div></td><td>${esc(d.regle)}</td><td>${esc(d.gravite)}</td><td class="num">${d.cas.length}</td></tr>`).join("")}</table>`
-      : "<p>Aucun défaut du programme n'a été confirmé.</p>"}
-    ${autres.length ? `<p>Écarts non imputables au programme : ${autres.map((d) => `${esc(d.titre)} (${COUPABLE[d.coupable] || esc(d.coupable)})`).join(" ; ")}.</p>` : ""}
-
-    <h2>4. Corrections et vérification</h2>
+    <h2>Correction</h2>
     ${v ? `<table class="table">
-      <tr><td>Test de confirmation</td><td class="num">${v.confirmation[0]} / ${v.confirmation[1]}</td></tr>
-      <tr><td>Test de régression</td><td class="num">${v.regression[0]} / ${v.regression[1]}</td></tr>
-      ${v.tests_manuels ? `<tr><td>Tests manuels après correction</td><td class="num">${v.tests_manuels.reussis} / ${v.tests_manuels.total}</td></tr>` : ""}
-      <tr><td><b>Décision</b></td><td class="num"><b>${v.accepte ? "Correction acceptée" : "Correction refusée"}</b></td></tr></table>`
+      <tr><td>Les cas fautifs sont réparés</td><td class="num">${v.confirmation[0]} / ${v.confirmation[1]}</td></tr>
+      <tr><td>Les cas qui marchaient marchent toujours</td><td class="num">${v.regression[0]} / ${v.regression[1]}</td></tr>
+      <tr><td><b>Décision</b></td><td class="num"><b>${v.accepte ? "Validée" : "Refusée"}</b></td></tr></table>`
       : "<p>Aucune correction n'était nécessaire.</p>"}
 
-    <h2>5. Conclusion</h2>
-    <p>${r.nb_defauts_programme
-      ? `VeriTwin a confirmé ${plural(r.nb_defauts_programme, "défaut", "défauts")} ${r.corrige ? "et produit une correction validée par les tests" : "; la correction proposée n'a pas été validée"}.${tmA ? ` Les tests manuels ${tmA.echecs ? "avaient également détecté une anomalie" : "n'avaient détecté aucune anomalie"}.` : ""}`
-      : "Aucun défaut du programme n'a été confirmé sur les cas exécutés."}
-      ${r.verite_apres ? `Vérification indépendante : le code final est identique à la version de référence sur ${r.verite_apres[0]} / ${r.verite_apres[1]} cas.` : ""}</p>
-    <p class="small muted">Analyse réalisée en ${String(r.duree).replace(".", ",")} s avec ${r.appels_ia} appels à l'IA. Les tests montrent la présence de défauts, pas leur absence.</p>`;
+    <h2>Informations techniques</h2>
+    <p>${r.nb_cas} entrées testées, ${r.nb_desaccords} désaccords entre le programme et la version de référence écrite par l'IA.
+      ${autres.length ? `Écarts non dus au programme : ${autres.map((d) => `${esc(d.titre)} (${COUPABLE[d.coupable] || esc(d.coupable)})`).join(" ; ")}.` : ""}</p>
+    <table class="table"><tr><th>Technique</th><th class="num">Entrées</th><th class="num">Désaccords révélés</th></tr>
+      ${r.techniques.map((t) => `<tr><td>${esc(t.nom)}</td><td class="num">${t.nb_cas}</td><td class="num">${t.nb_desaccords}</td></tr>`).join("")}</table>
+    <p class="small muted">Modèle : ${esc(Object.values(r.roles || {})[0] || r.modele)} · ${r.appels_ia} appels à l'IA · ${String(r.duree).replace(".", ",")} s.</p>`;
 }
 
 /* ---------------------------------------------------------------- Mode « site web » */
@@ -784,12 +743,6 @@ document.addEventListener("keydown", (e) => {
 $("#btn-banc").addEventListener("click", lancerBanc);
 $("#btn-print").addEventListener("click", () => window.print());
 $("#version-select").addEventListener("change", majDescription);
-$("#spec-exemple").addEventListener("change", majSpec);
-$("#spec-version").addEventListener("change", afficherCodeSpec);
-$$(".tab").forEach((t) => t.addEventListener("click", () => {
-  $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
-  ongletSpec = t.dataset.tab; afficherCodeSpec();
-}));
 showPage(location.hash.slice(1) || "web");
 chargerConfig().then(() => {
   // Liens directs, pratiques pour préparer une démonstration :

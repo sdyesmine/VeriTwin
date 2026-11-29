@@ -7,7 +7,6 @@ l'utilisateur.
 """
 import ast
 from dataclasses import dataclass, field
-from pathlib import Path
 from types import ModuleType
 from typing import Optional
 
@@ -51,7 +50,6 @@ class Sujet:
     params: list               # noms de ses paramètres, dans l'ordre
     version: dict              # {"id", "nom", "desc", "bugs"}
     reference: Optional[str] = None          # version correcte (exemples seulement : évaluation)
-    tests_manuels: Optional[Path] = None     # tests pytest écrits à la main (exemples seulement)
     bugs: dict = field(default_factory=dict) # description des bugs injectés (exemples seulement)
     demo: Optional[ModuleType] = None        # réponses du mode démo (exemples seulement)
 
@@ -63,5 +61,4 @@ class Sujet:
         """Ce que l'interface affiche (sans la référence, inconnue de l'IA)."""
         return {"id": self.id, "nom": self.nom, "domaine": self.domaine, "fonction": self.fonction,
                 "params": self.params, "signature": self.signature, "version": self.version,
-                "source": self.source, "spec": self.spec, "a_reference": self.reference is not None,
-                "a_tests_manuels": self.tests_manuels is not None}
+                "source": self.source, "spec": self.spec, "a_reference": self.reference is not None}

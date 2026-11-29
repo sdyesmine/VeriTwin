@@ -8,7 +8,6 @@ NOM = "Mot de passe"
 DOMAINE = "Évaluation de la validité et de la force d'un mot de passe"
 FONCTION = "evaluer_mot_de_passe"
 SPEC = (ICI / "spec.md").read_text(encoding="utf-8")
-TESTS_MANUELS = ICI / "tests_manuels.py"
 
 REFERENCE = '''"""Évaluation d'un mot de passe."""
 

@@ -57,11 +57,6 @@ def api_config():
     return jsonify({**etat_ia(), "exemples": catalogue.lister()})
 
 
-@app.get("/api/source/<ex_id>/<vid>")
-def api_source(ex_id, vid):
-    return jsonify({"source": catalogue.source_version(ex_id, vid)})
-
-
 @app.post("/api/perso")
 def api_perso():
     """Vérifie le code fourni (syntaxe, fonction, paramètres) et le met en attente d'analyse."""

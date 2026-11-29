@@ -53,7 +53,7 @@ Puis ouvrir http://localhost:5000. Le mode site web utilise le navigateur Chrome
 
 ## Tests de VeriTwin lui-même
 
-Un outil de test doit être testé : **138 tests automatisés, 87 % de couverture du code**, sans appel réel à l'IA
+Un outil de test doit être testé : **143 tests automatisés**, sans appel réel à l'IA
 ni à internet (mode démo, fausse IA et faux serveur Gemini).
 
 ```bash
@@ -65,7 +65,7 @@ pytest --cov=veritwin --cov=sut --cov=app --cov-report=term   # avec la couvertu
 |---|---|
 | `test_runner.py` | Comparaison des résultats (oracle), exécution isolée, boucle infinie interrompue |
 | `test_conception.py` | Lecture des fonctions, valeurs limites, hasard reproductible, fusion des cas |
-| `test_exemples.py` | Chaque bug injecté est réellement observable ; les références passent leurs tests |
+| `test_exemples.py` | Chaque bug injecté est réellement observable ; le jumeau de démonstration est conforme |
 | `test_pipeline.py` | Pipeline complet du mode code : aucune fausse alerte, bugs trouvés et corrigés |
 | `test_web.py` | Navigateur sur une page piège : champ qui efface la saisie, image cassée, erreur JavaScript |
 | `test_agent_web.py` | Agent web complet avec une IA simulée : plan, actions, bugs sans doublon, script généré |

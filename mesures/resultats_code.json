@@ -1,0 +1,17 @@
+{
+  "date": "29/11/2026 13:41",
+  "donnees": {
+    "shopcalc": {
+      "lignes": [],
+      "erreur": "ErreurIA : Connexion impossible à generativelanguage.googleapis.com : [Errno 11001] getaddrinfo failed"
+    },
+    "notes": {
+      "lignes": [],
+      "erreur": "ErreurIA : Connexion impossible à generativelanguage.googleapis.com : [Errno 11001] getaddrinfo failed"
+    },
+    "motdepasse": {
+      "lignes": [],
+      "erreur": "ErreurIA : Connexion impossible à generativelanguage.googleapis.com : [Errno 11001] getaddrinfo failed"
+    }
+  }
+}

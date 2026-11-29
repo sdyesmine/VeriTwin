@@ -1,15 +1,13 @@
-"""Exécution isolée du code (programme, jumeau, correction) et des tests manuels.
+"""Exécution isolée du code (programme, jumeau, correction).
 
 Le code produit par l'IA est exécuté dans un sous-processus séparé, avec un délai
 maximal, pour qu'une erreur ou une boucle infinie ne bloque pas la plateforme.
 """
 import json
 import math
-import os
 import subprocess
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ENFANT = Path(__file__).with_name("child_runner.py")
@@ -81,30 +79,3 @@ def formater(r):
 
 def entrees_texte(entrees):
     return ", ".join(f"{k}={afficher(v)}" for k, v in entrees.items())
-
-
-def executer_tests_manuels(source, chemin_tests):
-    """Lance la suite pytest écrite à la main sur `source`. Renvoie None si le sujet n'en a pas."""
-    if chemin_tests is None:
-        return None
-    with tempfile.TemporaryDirectory() as d:
-        mod = Path(d) / "module_teste.py"
-        mod.write_text(source, encoding="utf-8")
-        rapport = Path(d) / "resultats.xml"
-        env = {**os.environ, "VERITWIN_SUT": str(mod), "PYTHONDONTWRITEBYTECODE": "1"}
-        try:
-            subprocess.run([sys.executable, "-m", "pytest", str(chemin_tests), "-q", "-p", "no:cacheprovider",
-                            f"--junitxml={rapport}"], env=env, capture_output=True, text=True, timeout=60, cwd=d)
-        except subprocess.TimeoutExpired:
-            return {"total": 0, "reussis": 0, "echecs": 0, "details": [], "erreur": "Délai dépassé"}
-        if not rapport.exists():
-            return {"total": 0, "reussis": 0, "echecs": 0, "details": [], "erreur": "pytest n'a produit aucun résultat"}
-        details = []
-        for tc in ET.parse(rapport).getroot().iter("testcase"):
-            pb = tc.find("failure")
-            if pb is None:
-                pb = tc.find("error")
-            details.append({"nom": tc.get("name"), "ok": pb is None,
-                            "message": (pb.get("message") or "")[:200] if pb is not None else ""})
-        ok = sum(1 for x in details if x["ok"])
-        return {"total": len(details), "reussis": ok, "echecs": len(details) - ok, "details": details}
