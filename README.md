@@ -51,6 +51,27 @@ python app.py
 Puis ouvrir http://localhost:5000. Le mode site web utilise le navigateur Chrome déjà installé
 (sinon : `python -m playwright install chromium`).
 
+## Tests de VeriTwin lui-même
+
+Un outil de test doit être testé : **138 tests automatisés, 87 % de couverture du code**, sans appel réel à l'IA
+ni à internet (mode démo, fausse IA et faux serveur Gemini).
+
+```bash
+pytest                                                  # environ 45 secondes
+pytest --cov=veritwin --cov=sut --cov=app --cov-report=term   # avec la couverture
+```
+
+| Fichier | Ce qui est vérifié |
+|---|---|
+| `test_runner.py` | Comparaison des résultats (oracle), exécution isolée, boucle infinie interrompue |
+| `test_conception.py` | Lecture des fonctions, valeurs limites, hasard reproductible, fusion des cas |
+| `test_exemples.py` | Chaque bug injecté est réellement observable ; les références passent leurs tests |
+| `test_pipeline.py` | Pipeline complet du mode code : aucune fausse alerte, bugs trouvés et corrigés |
+| `test_web.py` | Navigateur sur une page piège : champ qui efface la saisie, image cassée, erreur JavaScript |
+| `test_agent_web.py` | Agent web complet avec une IA simulée : plan, actions, bugs sans doublon, script généré |
+| `test_llm.py` | Accès à Gemini et Ollama : captures envoyées, cache, nouvel essai après quota dépassé |
+| `test_fournisseurs.py`, `test_serveur.py` | Configuration des modèles et API du serveur |
+
 ## Choisir le modèle d'IA
 
 Tout le projet passe par une interface unique (`veritwin/fournisseurs/`) : pour changer de modèle,

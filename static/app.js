@@ -454,7 +454,7 @@ async function lancerAnalyse() {
       case "debut":
         state.source = e.source; state.techniques = e.techniques; renderRoles(e.roles);
         $("#parcours-titre").textContent = e.sujet.nom;
-        $("#parcours-sous-titre").innerHTML = `<span class="mono">${esc(e.sujet.signature)}</span> · ${esc(e.version.nom)}`; break;
+        $("#parcours-sous-titre").innerHTML = `<span class="mono">${esc(e.sujet.signature)}</span>`; break;
       case "etape":
         etape(e.id, e.statut, e.duree);
         if (e.id === "execution" && e.statut === "termine") finComparaison();
@@ -631,7 +631,6 @@ const PRESETS = [
     url: "https://www.saucedemo.com/", ident: "problem_user", mdp: "secret_sauce", consignes: "Connexion, catalogue, tri, panier et commande" },
   { id: "sauce-std", nom: "SauceDemo · utilisateur normal", desc: "La même boutique, en principe sans bug",
     url: "https://www.saucedemo.com/", ident: "standard_user", mdp: "secret_sauce", consignes: "Connexion, catalogue, tri, panier et commande" },
-  { id: "autre", nom: "Autre site", desc: "Votre propre application web", url: "", ident: "", mdp: "", consignes: "" },
 ];
 const web = { running: false, captures: {}, nbScenarios: 0, debut: 0 };
 
@@ -646,7 +645,6 @@ function choisirPreset(id) {
   const p = PRESETS.find((x) => x.id === id);
   $$("#web-presets .prog-card").forEach((b) => b.classList.toggle("active", b.dataset.id === id));
   $("#web-url").value = p.url; $("#web-id").value = p.ident; $("#web-mdp").value = p.mdp; $("#web-consignes").value = p.consignes;
-  if (id === "autre") $("#web-url").focus();
 }
 
 function phaseWeb(texte, fini = false) {

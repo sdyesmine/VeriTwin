@@ -96,6 +96,8 @@ class Agent:
                 except (TypeError, ValueError):
                     pass
             description, trace, erreur = self.nav.executer(action)
+            if self.nav.alertes:
+                description += f" — le site affiche une alerte : « {self.nav.alertes[-1]} »"
             historique.append(description + (f" — échec : {erreur}" if erreur else ""))
             if trace:
                 enregistrement.append(trace)
@@ -115,7 +117,8 @@ class Agent:
             if obs["titre"] + " " + obs["url"] not in pages:
                 pages.append(obs["titre"] + " " + obs["url"])
             yield self._capture("Découverte du site")
-            rep = self._ia("Exploration du site", P.explorer(self.cible, resumer(obs), pages, etape, MAX_EXPLORATION))
+            rep = self._ia("Exploration du site", P.explorer(self.cible, resumer(obs, self.nav.alertes), pages, etape, MAX_EXPLORATION))
+            self.nav.alertes.clear()
             yield ev("journal", entree=self.ia.journal[-1])
             yield ev("pensee", texte=_ligne(rep.get("pensee")))
             if rep.get("plan"):
@@ -156,8 +159,9 @@ class Agent:
                 anomalies = list(self.nav.anomalies)
                 yield from self._bugs_automatiques(sc["titre"], historique)
                 rep = self._ia(f"Scénario {sc['id']} : {sc['titre']}",
-                               P.agir(self.cible, sc, sc["id"], len(self.scenarios), historique, resumer(obs), anomalies,
-                                      [b["titre"] for b in self.bugs]))
+                               P.agir(self.cible, sc, sc["id"], len(self.scenarios), historique, resumer(obs, self.nav.alertes),
+                                      anomalies, [b["titre"] for b in self.bugs]))
+                self.nav.alertes.clear()
                 yield ev("journal", entree=self.ia.journal[-1])
                 yield ev("pensee", texte=_ligne(rep.get("pensee")))
                 for c in rep.get("constats") or []:

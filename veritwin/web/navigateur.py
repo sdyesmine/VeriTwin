@@ -61,6 +61,7 @@ class Navigateur:
         self.visible = visible
         self._pw = self._nav = self._ctx = self.page = None
         self.anomalies = []          # détections automatiques, vidées par l'agent
+        self.alertes = []            # fenêtres d'alerte (alert, confirm) affichées par le site
         self.derniere_observation = None
 
     # ------------------------------------------------------------ cycle de vie
@@ -88,7 +89,17 @@ class Navigateur:
         self.page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text
                      and self._anomalie("erreur_js", f"Erreur dans la console : {m.text[:160]}"))
         self.page.on("response", self._reponse)
+        self.page.on("dialog", self._alerte)
+        self.alertes = []
         self.aller(self.url_depart)
+
+    def _alerte(self, dialogue):
+        """Les fenêtres d'alerte du site sont lues (l'IA les verra), puis fermées pour continuer."""
+        self.alertes.append(dialogue.message[:200])
+        try:
+            dialogue.accept()
+        except ErreurPlaywright:
+            pass
 
     def fermer(self):
         for objet in (self._ctx, self._nav):
@@ -167,11 +178,13 @@ class Navigateur:
         self._attendre()
 
     def _attendre(self):
-        try:
-            self.page.wait_for_load_state("domcontentloaded", timeout=8000)
-        except ErreurPlaywright:
-            pass
-        self.page.wait_for_timeout(450)
+        """Attend la fin du chargement, y compris les données chargées après l'affichage (au plus 4 s)."""
+        for etat, delai in (("domcontentloaded", 8000), ("networkidle", 4000)):
+            try:
+                self.page.wait_for_load_state(etat, timeout=delai)
+            except ErreurPlaywright:
+                pass
+        self.page.wait_for_timeout(400)
 
     def executer(self, action):
         """Exécute une action de l'agent. Renvoie (description, enregistrement pour le script, erreur éventuelle)."""
@@ -212,9 +225,13 @@ class Navigateur:
             return f"Action {t}", None, str(err).splitlines()[0][:160]
 
 
-def resumer(obs):
+def resumer(obs, alertes=()):
     """Description textuelle de la page, pour l'IA."""
-    lignes = [f"URL : {obs['url']}", f"Titre : {obs['titre']}", "Éléments interactifs (numéro, type, libellé) :"]
+    lignes = [f"URL : {obs['url']}", f"Titre : {obs['titre']}"]
+    if alertes:
+        lignes.append("Fenêtres d'alerte affichées par le site depuis la dernière action (déjà fermées) : "
+                      + " | ".join(f"« {a} »" for a in alertes))
+    lignes.append("Éléments interactifs (numéro, type, libellé) :")
     for e in obs["elements"]:
         genre = {"a": "lien", "button": "bouton", "select": "liste", "textarea": "zone de texte"}.get(e["tag"], e["tag"])
         if e["tag"] == "input":

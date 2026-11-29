@@ -1,0 +1,8 @@
+# Configuration de la mesure de couverture (pytest --cov)
+[run]
+# Ces fichiers s'exécutent dans un processus séparé (exécution isolée du code testé,
+# tests pytest manuels des exemples) : l'outil de couverture ne peut pas les observer.
+omit =
+    veritwin/child_runner.py
+    sut/exemples/*/tests_manuels.py
+    tests/*
