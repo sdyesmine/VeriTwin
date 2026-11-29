@@ -17,7 +17,7 @@ class FournisseurDemo(Fournisseur):
     nom = "demo"
     est_demo = True
 
-    def generer(self, systeme, prompt, json_mode=True):
+    def generer(self, systeme, prompt, json_mode=True, images=None):
         raise ErreurIA("Le fournisseur démo ne génère pas de texte : la réponse vient de veritwin/demo.py")
 
     def description(self):

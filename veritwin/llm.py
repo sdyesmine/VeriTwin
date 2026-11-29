@@ -38,20 +38,21 @@ class IA:
         """Quel modèle joue quel rôle (affiché dans l'interface et le rapport)."""
         return {role: f.description() for role, f in self.par_role.items()}
 
-    def _avec_tentatives(self, f, systeme, prompt, json_mode):
+    def _avec_tentatives(self, f, systeme, prompt, json_mode, images=None):
         attentes = [8, 20, 45]
         for i in range(len(attentes) + 1):
             try:
-                return f.generer(systeme, prompt, json_mode)
+                return f.generer(systeme, prompt, json_mode, images)
             except ErreurIA as e:
                 temporaire = any(f"HTTP {c}" in str(e) for c in (429, 500, 502, 503))
                 if not temporaire or i == len(attentes):
                     raise
                 time.sleep(attentes[i])
 
-    def demander(self, role, etape, systeme, prompt, demo, json_mode=True):
-        """Pose une question au modèle chargé de `role`. `demo` fournit la réponse en mode démonstration."""
-        f = self.par_role[role]
+    def demander(self, role, etape, systeme, prompt, demo, json_mode=True, images=None):
+        """Pose une question au modèle chargé de `role`. `demo` fournit la réponse en mode démonstration.
+        `images` : captures d'écran JPEG (base64) que le modèle peut regarder."""
+        f = self.par_role.get(role, self.defaut)
         t0 = time.time()
         if f.est_demo:
             rep = demo()
@@ -64,13 +65,13 @@ class IA:
                 texte = json.loads(fichier.read_text(encoding="utf-8"))["reponse"]
                 source = "cache"
             else:
-                texte = self._avec_tentatives(f, systeme, prompt, json_mode)
+                texte = self._avec_tentatives(f, systeme, prompt, json_mode, images)
                 if json_mode:
                     try:
                         extraire_json(texte)
                     except (json.JSONDecodeError, ValueError):
                         texte = self._avec_tentatives(
-                            f, systeme, prompt + "\n\nIMPORTANT : réponds uniquement avec un objet JSON valide.", json_mode)
+                            f, systeme, prompt + "\n\nIMPORTANT : réponds uniquement avec un objet JSON valide.", json_mode, images)
                 source = "live"
                 config.CACHE_DIR.mkdir(exist_ok=True)
                 fichier.write_text(json.dumps({"role": role, "etape": etape, "fournisseur": f.nom, "modele": f.modele,

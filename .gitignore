@@ -11,6 +11,9 @@ venv/
 # Résultats générés à chaque exécution
 rapports/
 
+# Réponses de l'IA gardées en cache (peuvent contenir des identifiants saisis pendant un test)
+cache/
+
 # Système / éditeur
 .vscode/
 .idea/

@@ -14,11 +14,13 @@ class FournisseurGemini(Fournisseur):
             raise ErreurIA("Clé GEMINI_API_KEY manquante dans le fichier .env")
         self.cle_api = cle_api
 
-    def generer(self, systeme, prompt, json_mode=True):
+    def generer(self, systeme, prompt, json_mode=True, images=None):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.modele}:generateContent"
         corps = {
             "systemInstruction": {"parts": [{"text": systeme}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            # Gemini est multimodal : il peut « voir » les captures d'écran envoyées avec la consigne
+            "contents": [{"role": "user", "parts": [{"text": prompt}] + [
+                {"inline_data": {"mime_type": "image/jpeg", "data": img}} for img in (images or [])]}],
             "generationConfig": {"temperature": 0.2},
         }
         if json_mode:

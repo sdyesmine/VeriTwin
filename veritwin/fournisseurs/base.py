@@ -21,8 +21,8 @@ class Fournisseur:
     def __init__(self, modele):
         self.modele = modele
 
-    def generer(self, systeme, prompt, json_mode=True):
-        """Envoie une consigne au modèle et renvoie sa réponse (texte brut)."""
+    def generer(self, systeme, prompt, json_mode=True, images=None):
+        """Envoie une consigne (et éventuellement des captures JPEG en base64) et renvoie la réponse (texte brut)."""
         raise NotImplementedError
 
     def description(self):

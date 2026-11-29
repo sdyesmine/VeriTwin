@@ -1,21 +1,45 @@
-# VeriTwin — L'IA qui trouve, explique et répare les bugs
+# VeriTwin — Tests automatisés par IA
 
 Projet de la matière **Test et vérification du logiciel** (3ᵉ année Informatique Appliquée, 2026-2027).
 
-> 🚧 Projet en cours de construction.
+VeriTwin est une plateforme qui **analyse une application, génère des tests, les exécute et détecte les bugs**
+en comparant le comportement réel au comportement attendu. Elle fonctionne sur deux types de cibles :
 
-## L'idée
+| Mode | On fournit | Ce que fait l'IA |
+|---|---|---|
+| **Site web** | L'adresse d'un site (et des identifiants si besoin) | Un agent pilote un vrai navigateur, explore le site, planifie des scénarios, les exécute en regardant l'écran et rapporte les bugs avec captures d'écran |
+| **Code** | Une fonction Python et son cahier des charges | L'IA conçoit les cas de test, calcule le résultat attendu, compare, désigne le défaut et propose une correction vérifiée par des tests |
 
-1. 🧮 **Testeur IA** : lit le cahier des charges et choisit les cas de test (partitions d'équivalence, valeurs limites, table de décision, estimation d'erreur).
-2. 👯 **Jumeau IA** : réécrit le programme à partir du cahier des charges seul, pour fournir le résultat attendu (problème de l'oracle).
-3. ▶️ **Exécution différentielle** : programme et jumeau sont comparés sur des centaines de cas.
-4. ⚖️ **Arbitre IA** : décide qui a tort à chaque désaccord et regroupe les désaccords en défauts.
-5. 🩺 **Docteur IA** : diagnostic (erreur → défaut → défaillance), correction, puis tests de confirmation et de régression.
-6. 📄 **Rapport de test**.
+## Résultats sur un vrai site
+
+Testé sur **SauceDemo**, la boutique d'entraînement des testeurs professionnels :
+
+| Compte | Scénarios réussis | Bugs trouvés |
+|---|---|---|
+| `problem_user` (version boguée) | 2 / 5 | 4 à 5 : images identiques, champ « Last Name » qui s'efface, tri inopérant, mauvais produit affiché… |
+| `standard_user` (version correcte) | 5 / 5 | **0** (aucune fausse alerte) |
+
+L'agent produit aussi un **fichier de tests pytest + Playwright** réutilisable : relancé seul, il échoue exactement sur
+le bug du champ « Last Name ». C'est un vrai test de régression automatique.
+
+## Mode « site web » : comment ça marche
+
+1. **Découverte** : l'agent ouvre le site, se connecte et parcourt les pages principales.
+2. **Plan de test** : il écrit des scénarios (parcours complet, champs vides, valeurs invalides…) avec leur comportement attendu.
+3. **Exécution** : pour chaque scénario, il agit dans le navigateur et compare ce qu'il voit (texte et capture) à l'attendu.
+4. **Détections automatiques, sans IA** : erreurs JavaScript, erreurs HTTP, images cassées, champs qui ne gardent pas le texte saisi.
+5. **Rapport** : bugs classés par gravité, avec capture, attendu / obtenu et étapes pour reproduire, plus le script de tests.
+
+## Lien avec le cours
+
+Tests système et d'acceptation (Ch. II) · test statique des exigences (Ch. III) · partitions d'équivalence, valeurs limites,
+table de décision, estimation d'erreur, test exploratoire (Ch. IV) · rapports de défaut (Ch. V) · outils d'automatisation (Ch. VI) ·
+oracle, erreur / défaut / défaillance, tests de confirmation et de régression (Ch. I et II).
 
 ## Technologies
 
-Python 3.11 · Flask · pytest · API Gemini (ou modèle local) · HTML/CSS/JavaScript
+Python 3.11 · Playwright · Flask · pytest · Google Gemini (multimodal : il lit les captures d'écran) ou modèle local Ollama ·
+HTML / CSS / JavaScript
 
 ## Lancer le projet
 
@@ -24,7 +48,8 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Puis ouvrir http://localhost:5000
+Puis ouvrir http://localhost:5000. Le mode site web utilise le navigateur Chrome déjà installé
+(sinon : `python -m playwright install chromium`).
 
 ## Choisir le modèle d'IA
 
@@ -45,8 +70,19 @@ GEMINI_API_KEY=...
 |---|---|---|
 | `gemini` | Cloud (Google) | gemini-3.5-flash-lite |
 | `ollama` | **Local** (sur le PC) | qwen2.5-coder:7b |
-| `demo` | Hors ligne | réponses préenregistrées |
+| `demo` | Hors ligne | réponses préenregistrées (mode code seulement) |
 
-Sans fichier `.env`, VeriTwin démarre en **mode démo**.
-L'architecture permet d'ajouter un autre fournisseur en écrivant un seul adaptateur dans `veritwin/fournisseurs/`.
-On peut aussi attribuer un modèle différent à chaque rôle (`VERITWIN_MODELE_JUMEAU=ollama:qwen2.5-coder:7b`).
+Les réponses de l'IA sont gardées en cache : une démonstration déjà faite se rejoue plus vite et sans consommer de quota.
+
+## Structure
+
+```
+app.py                  serveur web
+veritwin/web/           mode site web : navigateur piloté, agent, consignes, script de tests
+veritwin/               mode code : testeur, jumeau, arbitre, docteur, exécution isolée
+veritwin/fournisseurs/  accès aux modèles d'IA (Gemini, Ollama, démo)
+sut/exemples/           programmes d'exemple du mode code, avec bugs injectés
+static/                 interface web
+```
+
+Testez uniquement des sites que vous avez le droit de tester.

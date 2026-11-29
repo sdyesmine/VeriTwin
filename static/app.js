@@ -38,7 +38,7 @@ function showPage(id) {
   $$(".nav-item").forEach((a) => a.classList.toggle("active", a.dataset.page === id));
   window.scrollTo(0, 0);
 }
-window.addEventListener("hashchange", () => showPage(location.hash.slice(1) || "analyse"));
+window.addEventListener("hashchange", () => showPage(location.hash.slice(1) || "web"));
 
 /* ---------------------------------------------------------------- Code coloré */
 const KW = /\b(def|return|if|elif|else|for|in|while|import|from|as|raise|not|and|or|True|False|None|try|except|with|lambda|class|pass|break|continue|is)\b/;
@@ -93,15 +93,6 @@ async function chargerConfig() {
   state.config = c;
   state.exemples = c.exemples;
 
-  const dot = $("#model-dot");
-  if (c.erreur) {
-    dot.className = "dot err"; $("#model-provider").textContent = "Configuration IA invalide"; $("#model-name").textContent = c.erreur;
-  } else if (c.mode === "demo") {
-    dot.className = "dot demo"; $("#model-provider").textContent = "Mode démonstration"; $("#model-name").textContent = "réponses préenregistrées";
-  } else {
-    dot.className = "dot live"; $("#model-provider").textContent = c.mode === "ollama" ? "Ollama (local)" : "Google Gemini";
-    $("#model-name").textContent = c.modele;
-  }
   renderRoles(c.roles);
 
   const ex = c.exemples.map((e) => `<option value="${esc(e.id)}">${esc(e.nom)}</option>`).join("");
@@ -128,7 +119,7 @@ function renderCartesProgrammes() {
       <span class="pc-dom">${esc(e.domaine)}</span></button>`;
   }).join("") + `<button class="prog-card perso" data-id="perso"><span class="pc-nom">Mon propre code</span>
       <span class="pc-dom">N'importe quelle fonction Python</span></button>`;
-  $$(".prog-card").forEach((b) => b.addEventListener("click", () => choisirProgramme(b.dataset.id)));
+  $$("#prog-cards .prog-card").forEach((b) => b.addEventListener("click", () => choisirProgramme(b.dataset.id)));
 }
 
 function exempleChoisi() {
@@ -137,7 +128,7 @@ function exempleChoisi() {
 
 function choisirProgramme(id) {
   state.choix = id;
-  $$(".prog-card").forEach((b) => b.classList.toggle("active", b.dataset.id === id));
+  $$("#prog-cards .prog-card").forEach((b) => b.classList.toggle("active", b.dataset.id === id));
   const ex = exempleChoisi();
   $("#contexte-exemple").hidden = !ex;
   $("#contexte-perso").hidden = !!ex;
@@ -634,8 +625,154 @@ function renderRapport() {
     <p class="small muted">Analyse réalisée en ${String(r.duree).replace(".", ",")} s avec ${r.appels_ia} appels à l'IA. Les tests montrent la présence de défauts, pas leur absence.</p>`;
 }
 
+/* ---------------------------------------------------------------- Mode « site web » */
+const PRESETS = [
+  { id: "sauce-pb", nom: "SauceDemo · utilisateur à problèmes", desc: "Boutique d'entraînement des testeurs, avec de vrais bugs",
+    url: "https://www.saucedemo.com/", ident: "problem_user", mdp: "secret_sauce", consignes: "Connexion, catalogue, tri, panier et commande" },
+  { id: "sauce-std", nom: "SauceDemo · utilisateur normal", desc: "La même boutique, en principe sans bug",
+    url: "https://www.saucedemo.com/", ident: "standard_user", mdp: "secret_sauce", consignes: "Connexion, catalogue, tri, panier et commande" },
+  { id: "autre", nom: "Autre site", desc: "Votre propre application web", url: "", ident: "", mdp: "", consignes: "" },
+];
+const web = { running: false, captures: {}, nbScenarios: 0, debut: 0 };
+
+function renderPresets() {
+  $("#web-presets").innerHTML = PRESETS.map((p) => `<button class="prog-card" data-id="${p.id}"><span class="pc-nom">${esc(p.nom)}</span>
+    <span class="pc-dom">${esc(p.desc)}</span></button>`).join("");
+  $$("#web-presets .prog-card").forEach((b) => b.addEventListener("click", () => choisirPreset(b.dataset.id)));
+  choisirPreset("sauce-pb");
+}
+
+function choisirPreset(id) {
+  const p = PRESETS.find((x) => x.id === id);
+  $$("#web-presets .prog-card").forEach((b) => b.classList.toggle("active", b.dataset.id === id));
+  $("#web-url").value = p.url; $("#web-id").value = p.ident; $("#web-mdp").value = p.mdp; $("#web-consignes").value = p.consignes;
+  if (id === "autre") $("#web-url").focus();
+}
+
+function phaseWeb(texte, fini = false) {
+  $("#web-phase").textContent = texte;
+  $("#web-spin").hidden = fini;
+}
+
+function iconeScenario(statut) {
+  if (statut === "reussi") return '<svg viewBox="0 0 10 10"><path d="M2 5.2l2 2 4-4.4"/></svg>';
+  if (statut === "echec") return '<svg viewBox="0 0 10 10"><path d="M3 3l4 4M7 3l-4 4"/></svg>';
+  return "";
+}
+
+function renderPlan(scenarios) {
+  web.nbScenarios = scenarios.length;
+  $("#web-nb-sc").textContent = scenarios.length;
+  $("#web-scenarios").innerHTML = scenarios.map((s) => `<li id="sc-${s.id}" title="${esc(s.attendu)}"><span class="sc-ico"></span>
+    <span>${esc(s.titre)}</span><span class="sc-nb"></span></li>`).join("");
+}
+
+function majScenario(e) {
+  const li = $(`#sc-${e.id}`);
+  if (!li) return;
+  li.className = e.statut;
+  $(".sc-ico", li).innerHTML = iconeScenario(e.statut);
+  if (e.nb_bugs) $(".sc-nb", li).textContent = plural(e.nb_bugs, "bug", "bugs");
+  if (e.statut === "en_cours") phaseWeb(`Scénario ${e.id} sur ${web.nbScenarios} : ${e.titre}`);
+}
+
+function ajouterBugWeb(b) {
+  web.captures[b.id] = b.capture;
+  const ul = $("#web-bugs");
+  if (!$("li .grav", ul)) ul.innerHTML = "";
+  ul.insertAdjacentHTML("afterbegin", `<li><span class="grav ${esc(b.gravite)}"></span><span>${esc(b.titre)}</span></li>`);
+  $("#web-nb-bugs").textContent = Object.keys(web.captures).length;
+}
+
+function renderRapportWeb(d) {
+  const reussis = d.scenarios.filter((s) => s.statut === "reussi").length;
+  const min = Math.floor(d.duree / 60), s = d.duree % 60;
+  $("#web-chiffres").innerHTML = `
+    <div class="tuile"><div class="t-lbl">Scénarios testés</div><div class="t-val">${d.scenarios.length}</div></div>
+    <div class="tuile"><div class="t-lbl">Réussis</div><div class="t-val">${reussis} / ${d.scenarios.length}</div></div>
+    <div class="tuile accent"><div class="t-lbl">Bugs trouvés</div><div class="t-val">${d.bugs.length}</div></div>
+    <div class="tuile"><div class="t-lbl">Durée</div><div class="t-val">${min ? `${min} min ` : ""}${s} s</div></div>`;
+  $("#web-script").href = `/api/web/script/${d.id}`;
+  $("#web-script-info").textContent = `${d.script_lignes} lignes · pytest + Playwright · à relancer après chaque modification du site`;
+  const ordre = { critique: 0, majeure: 1, mineure: 2 };
+  $("#web-bug-cartes").innerHTML = d.bugs.length ? [...d.bugs].sort((a, b) => ordre[a.gravite] - ordre[b.gravite]).map((b) => `
+    <article class="bug-carte">
+      <img src="data:image/jpeg;base64,${web.captures[b.id] || ""}" alt="Capture au moment du bug">
+      <div>
+        <h3><span class="grav ${esc(b.gravite)}"></span>${esc(b.titre)} <span class="badge ${GRAVITE[b.gravite] ?? ""}">${esc(b.gravite)}</span>
+          ${b.source === "automatique" ? '<span class="badge">détection automatique</span>' : ""}</h3>
+        <div class="bc-sc">${esc(b.scenario)}</div>
+        <dl><dt>Attendu</dt><dd class="txt-ok">${esc(b.attendu)}</dd><dt>Obtenu</dt><dd class="txt-ko">${esc(b.obtenu)}</dd></dl>
+        ${b.etapes.length ? `<details><summary>Étapes pour reproduire</summary><ol>${b.etapes.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></details>` : ""}
+      </div>
+    </article>`).join("") : `<div class="callout">Aucun bug trouvé sur les scénarios testés.</div>`;
+  $$("#web-bug-cartes img").forEach((img) => img.addEventListener("click", () => {
+    const z = document.createElement("div");
+    z.className = "zoom"; z.innerHTML = `<img src="${img.src}" alt="">`;
+    z.addEventListener("click", () => z.remove());
+    document.body.appendChild(z);
+  }));
+  $("#web-rapport").hidden = false;
+}
+
+async function lancerWeb() {
+  if (web.running) return;
+  $("#web-alert").hidden = true;
+  let d;
+  try {
+    const r = await fetch("/api/web/preparer", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: $("#web-url").value.trim(), identifiant: $("#web-id").value, mot_de_passe: $("#web-mdp").value,
+        consignes: $("#web-consignes").value, visible: $("#web-visible").checked }) });
+    if (r.status === 404) throw new Error("Le serveur utilise une ancienne version : arrêtez-le (Ctrl + C) puis relancez « python app.py ».");
+    d = await r.json();
+    if (!r.ok) throw new Error(d.erreur || "Impossible de lancer le test.");
+  } catch (err) {
+    afficherErreur("#web-alert", err.message.includes("Failed to fetch") ? "Le serveur VeriTwin ne répond pas : lancez « python app.py »." : err.message);
+    return;
+  }
+
+  Object.assign(web, { running: true, captures: {}, nbScenarios: 0, debut: Date.now() });
+  state.journal = []; renderJournal();
+  $("#web-accueil").hidden = true; $("#web-live").hidden = false; $("#web-rapport").hidden = true; $("#web-alert-live").hidden = true;
+  $("#web-titre").textContent = $("#web-url").value.trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  $("#web-ecran").removeAttribute("src"); $("#web-ecran-vide").hidden = false;
+  $("#web-scenarios").innerHTML = `<li class="muted small">L'agent découvre le site…</li>`; $("#web-nb-sc").textContent = "";
+  $("#web-bugs").innerHTML = `<li class="muted small">Aucun pour l'instant.</li>`; $("#web-nb-bugs").textContent = "0";
+  $("#web-action").textContent = ""; $("#web-pensee").textContent = "Préparation…";
+  $("#web-nouveau").disabled = true;
+  phaseWeb("Ouverture du navigateur");
+
+  const es = new EventSource(`/api/web?cle=${encodeURIComponent(d.cle)}`);
+  const fin = () => { es.close(); web.running = false; $("#web-nouveau").disabled = false; };
+  es.onmessage = (m) => {
+    const e = JSON.parse(m.data);
+    switch (e.type) {
+      case "etape":
+        if (e.id === "explorer" && e.statut === "en_cours") phaseWeb("Découverte du site et préparation des scénarios");
+        if (e.id === "rapport" && e.statut === "en_cours") phaseWeb("Rédaction du rapport");
+        break;
+      case "capture":
+        $("#web-ecran").src = `data:image/jpeg;base64,${e.image}`; $("#web-ecran-vide").hidden = true;
+        $("#web-urlbar").textContent = e.url; break;
+      case "pensee": if (e.texte) $("#web-pensee").textContent = e.texte; break;
+      case "action": $("#web-action").textContent = e.erreur ? `${e.description} : échec` : e.description; break;
+      case "plan": renderPlan(e.scenarios); break;
+      case "scenario": majScenario(e); break;
+      case "bug": ajouterBugWeb(e.bug); break;
+      case "journal": state.journal.push(e.entree); renderJournal(); break;
+      case "synthese": renderRapportWeb(e.data); break;
+      case "fin": fin(); phaseWeb("Test terminé", true); $("#web-action").textContent = ""; break;
+      case "erreur": fin(); phaseWeb("Test interrompu", true); afficherErreur("#web-alert-live", e.message); break;
+    }
+  };
+  es.onerror = () => { if (web.running) { fin(); phaseWeb("Test interrompu", true); afficherErreur("#web-alert-live", "La connexion avec le serveur a été interrompue."); } };
+}
+
 /* ---------------------------------------------------------------- Démarrage */
 $("#btn-run").addEventListener("click", lancerAnalyse);
+$("#web-run").addEventListener("click", lancerWeb);
+$("#web-nouveau").addEventListener("click", () => { if (!web.running) { $("#web-live").hidden = true; $("#web-accueil").hidden = false; } });
+renderPresets();
 $("#btn-nouvelle").addEventListener("click", () => { if (!state.running) { $("#parcours").hidden = true; $("#accueil").hidden = false; } });
 $("#btn-prec").addEventListener("click", () => allerA(state.ecran - 1));
 $("#btn-suiv").addEventListener("click", () => allerA(state.ecran + 1));
@@ -655,7 +792,7 @@ $$(".tab").forEach((t) => t.addEventListener("click", () => {
   $$(".tab").forEach((x) => x.classList.toggle("active", x === t));
   ongletSpec = t.dataset.tab; afficherCodeSpec();
 }));
-showPage(location.hash.slice(1) || "analyse");
+showPage(location.hash.slice(1) || "web");
 chargerConfig().then(() => {
   // Liens directs, pratiques pour préparer une démonstration :
   //   /?exemple=notes&run=v2.0-rc           lance l'analyse
@@ -667,4 +804,5 @@ chargerConfig().then(() => {
   const run = q.get("run"), ex = exempleChoisi();
   if (run && ex && ex.versions.some((v) => v.id === run)) { $("#version-select").value = run; majDescription(); lancerAnalyse(); }
   if (q.has("banc")) { showPage("banc"); lancerBanc(); }
+  if (q.get("web") && PRESETS.some((p) => p.id === q.get("web"))) { showPage("web"); choisirPreset(q.get("web")); lancerWeb(); }
 }).catch(() => afficherErreur("#alert", "Impossible de contacter le serveur VeriTwin."));

@@ -10,6 +10,8 @@ from sut import catalogue
 from veritwin.llm import ErreurIA, IA
 from veritwin.pipeline import flux_analyse, flux_banc
 from veritwin.sujet import ErreurSujet
+from veritwin.web.agent import RESULTATS as RESULTATS_WEB
+from veritwin.web.agent import flux_web
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 catalogue.ecrire_versions()
@@ -87,6 +89,41 @@ def api_analyse():
     ex_id = request.args.get("exemple", "shopcalc")
     vid = request.args.get("version", "v2.0-rc")
     return sse(flux_analyse(lambda: catalogue.sujet_exemple(ex_id, vid)))
+
+
+# ------------------------------------------------------------------ Mode « site web »
+CIBLES_WEB = {}
+
+
+@app.post("/api/web/preparer")
+def api_web_preparer():
+    """Vérifie l'adresse du site et met le test en attente (les identifiants ne passent pas dans l'URL)."""
+    d = request.get_json(force=True, silent=True) or {}
+    url = (d.get("url") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return jsonify({"erreur": "L'adresse doit commencer par http:// ou https://"}), 400
+    cle = secrets.token_urlsafe(8)
+    CIBLES_WEB[cle] = {"url": url, "identifiant": (d.get("identifiant") or "").strip(),
+                       "mot_de_passe": d.get("mot_de_passe") or "", "consignes": (d.get("consignes") or "").strip()[:800],
+                       "visible": bool(d.get("visible"))}
+    return jsonify({"cle": cle})
+
+
+@app.get("/api/web")
+def api_web():
+    cible = CIBLES_WEB.pop(request.args.get("cle", ""), None)
+    if not cible:
+        return jsonify({"erreur": "Test introuvable : relancez-le."}), 404
+    return sse(flux_web(cible))
+
+
+@app.get("/api/web/script/<rid>")
+def api_web_script(rid):
+    r = RESULTATS_WEB.get(rid)
+    if not r:
+        return jsonify({"erreur": "Script introuvable."}), 404
+    return Response(r["script"], mimetype="text/x-python",
+                    headers={"Content-Disposition": "attachment; filename=test_site_veritwin.py"})
 
 
 @app.get("/api/banc")

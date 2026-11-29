@@ -12,7 +12,7 @@ class FournisseurOllama(Fournisseur):
         self.url_base = url_base.rstrip("/")
         self.delai = delai   # un modèle local est plus lent qu'un modèle cloud
 
-    def generer(self, systeme, prompt, json_mode=True):
+    def generer(self, systeme, prompt, json_mode=True, images=None):   # images ignorées
         corps = {
             "model": self.modele, "temperature": 0.2,
             "messages": [{"role": "system", "content": systeme}, {"role": "user", "content": prompt}],

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VeriTwin — Test différentiel assisté par IA</title>
+  <title>VeriTwin — Tests automatisés par IA</title>
   <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -16,38 +16,115 @@
       <img src="/static/logo.svg" alt="" width="28" height="28">
       <div>
         <div class="brand-name">VeriTwin</div>
-        <div class="brand-sub">Test différentiel assisté par IA</div>
+        <div class="brand-sub">Tests automatisés par IA</div>
       </div>
     </div>
 
     <nav class="nav">
-      <div class="nav-label">Vérification</div>
-      <a href="#analyse" class="nav-item active" data-page="analyse">
-        <svg viewBox="0 0 20 20"><path d="M3 10h3l2-5 4 10 2-5h3"/></svg>Vérifier un programme</a>
+      <div class="nav-label">Tester</div>
+      <a href="#web" class="nav-item active" data-page="web">
+        <svg viewBox="0 0 20 20"><path d="M3 5h14v10H3zM3 8h14M6 6.5h.01M8 6.5h.01"/></svg>Un site web</a>
+      <a href="#analyse" class="nav-item" data-page="analyse">
+        <svg viewBox="0 0 20 20"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/></svg>Du code</a>
+      <div class="nav-label">Résultats</div>
       <a href="#banc" class="nav-item" data-page="banc">
         <svg viewBox="0 0 20 20"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>Banc d'évaluation</a>
-      <div class="nav-label">Référence</div>
-      <a href="#spec" class="nav-item" data-page="spec">
-        <svg viewBox="0 0 20 20"><path d="M5 3h7l3 3v11H5zM12 3v3h3M8 10h5M8 13h5"/></svg>Spécification et code</a>
       <a href="#journal" class="nav-item" data-page="journal">
         <svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8"/></svg>Journal IA <span class="nav-count" id="nav-journal-count">0</span></a>
       <a href="#rapport" class="nav-item" data-page="rapport">
-        <svg viewBox="0 0 20 20"><path d="M6 3h8v14H6zM9 7h2M8.5 10h3M8.5 13h3"/></svg>Rapport de test</a>
+        <svg viewBox="0 0 20 20"><path d="M6 3h8v14H6zM9 7h2M8.5 10h3M8.5 13h3"/></svg>Rapport (code)</a>
     </nav>
 
-    <div class="sidebar-foot">
-      <div class="model-card" id="model-card">
-        <div class="model-head"><span class="dot" id="model-dot"></span><span id="model-provider">Connexion…</span></div>
-        <div class="model-name" id="model-name"></div>
-      </div>
-    </div>
   </aside>
 
   <!-- ============ Contenu ============ -->
   <main class="main">
 
+    <!-- ===== Page : Tester un site web ===== -->
+    <section class="page active" id="page-web">
+
+      <!-- ---------- Préparation ---------- -->
+      <div id="web-accueil">
+        <header class="page-head">
+          <div>
+            <h1>Tester un site web</h1>
+            <p class="lead">L'IA ouvre le site, le teste comme un utilisateur et signale les bugs.</p>
+          </div>
+        </header>
+
+        <div class="prog-cards web-cards" id="web-presets"></div>
+
+        <div class="card web-form">
+          <div class="field">
+            <label for="web-url">Adresse du site</label>
+            <input id="web-url" class="input" type="url" spellcheck="false" placeholder="https://">
+          </div>
+          <div class="web-form-row">
+            <div class="field"><label for="web-id">Identifiant</label><input id="web-id" class="input" type="text" spellcheck="false" autocomplete="off"></div>
+            <div class="field"><label for="web-mdp">Mot de passe</label><input id="web-mdp" class="input" type="text" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <div class="field">
+            <label for="web-consignes">Que faut-il tester ? <span class="muted">(facultatif)</span></label>
+            <input id="web-consignes" class="input" type="text" placeholder="Connexion, catalogue, panier et commande">
+          </div>
+          <label class="check"><input type="checkbox" id="web-visible"> Ouvrir une fenêtre Chrome visible pendant le test</label>
+        </div>
+
+        <div class="alert" id="web-alert" hidden></div>
+        <div class="start-row">
+          <button class="btn btn-primary btn-lg" id="web-run"><svg viewBox="0 0 20 20"><path d="M7 5l8 5-8 5z"/></svg><span>Lancer le test</span></button>
+        </div>
+      </div>
+
+      <!-- ---------- Test en cours ---------- -->
+      <div id="web-live" hidden>
+        <div class="parcours-head">
+          <div>
+            <h1 id="web-titre"></h1>
+            <div class="web-phase"><span class="spinner petit" id="web-spin"></span><span id="web-phase"></span></div>
+          </div>
+          <button class="btn" id="web-nouveau"><svg viewBox="0 0 20 20"><path d="M12 5l-5 5 5 5"/></svg><span>Nouveau test</span></button>
+        </div>
+
+        <div class="alert" id="web-alert-live" hidden></div>
+
+        <div class="web-grid">
+          <div>
+            <div class="browser">
+              <div class="browser-bar"><i></i><i></i><i></i><span id="web-urlbar"></span></div>
+              <div class="browser-view"><img id="web-ecran" alt=""><div class="browser-vide" id="web-ecran-vide">Ouverture du navigateur…</div></div>
+            </div>
+            <div class="web-action" id="web-action"></div>
+            <div class="web-pensee"><span class="pensee-tag">Agent</span><span id="web-pensee">Préparation…</span></div>
+          </div>
+
+          <aside class="web-side">
+            <div class="card">
+              <div class="side-titre">Scénarios <span class="count" id="web-nb-sc"></span></div>
+              <ol class="sc-liste" id="web-scenarios"><li class="muted small">L'agent découvre le site…</li></ol>
+            </div>
+            <div class="card">
+              <div class="side-titre">Bugs trouvés <span class="bug-count" id="web-nb-bugs">0</span></div>
+              <ul class="bug-liste" id="web-bugs"><li class="muted small">Aucun pour l'instant.</li></ul>
+            </div>
+          </aside>
+        </div>
+
+        <!-- ---------- Rapport ---------- -->
+        <div id="web-rapport" hidden>
+          <div class="resultat-grid web-chiffres" id="web-chiffres"></div>
+          <div class="web-actions-fin">
+            <a class="btn btn-primary" id="web-script" download="test_site_veritwin.py"><svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 16h12"/></svg><span>Télécharger les tests automatisés</span></a>
+            <span class="muted small" id="web-script-info"></span>
+          </div>
+          <h2 class="web-h2">Rapport de bugs</h2>
+          <div id="web-bug-cartes"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== Page : Vérifier un programme (parcours guidé) ===== -->
-    <section class="page active" id="page-analyse">
+    <section class="page" id="page-analyse">
 
       <!-- ---------- Accueil : choix du programme ---------- -->
       <div id="accueil">
