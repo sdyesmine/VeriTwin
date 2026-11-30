@@ -39,7 +39,7 @@ oracle, erreur / défaut / défaillance, tests de confirmation et de régression
 ## Technologies
 
 Python 3.11 · Playwright · Flask · pytest · Google Gemini (multimodal : il lit les captures d'écran) ou modèle local Ollama ·
-HTML / CSS / JavaScript
+interface React + TypeScript + Tailwind CSS (Vite)
 
 ## Lancer le projet
 
@@ -48,7 +48,18 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Puis ouvrir http://localhost:5000. Le mode site web utilise le navigateur Chrome déjà installé
+Puis ouvrir http://localhost:5000. L'interface est déjà compilée dans `static/app/` : npm n'est pas nécessaire pour lancer le projet.
+
+### Modifier l'interface (React)
+
+Le code source de l'interface est dans `frontend/` (Vite + React + TypeScript + Tailwind CSS).
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, avec rechargement instantané (garder python app.py lancé à côté)
+npm run build    # recompile l'interface dans static/app/
+``` Le mode site web utilise le navigateur Chrome déjà installé
 (sinon : `python -m playwright install chromium`).
 
 ## Tests de VeriTwin lui-même

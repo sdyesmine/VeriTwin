@@ -47,8 +47,14 @@ def etat_ia():
         return {"mode": "erreur", "modele": "", "roles": {}, "erreur": str(e)}
 
 
+INTERFACE_REACT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "app", "index.html")
+
+
 @app.get("/")
 def accueil():
+    """Interface React (dossier frontend/, compilée dans static/app/) ; sinon l'ancienne page HTML."""
+    if os.path.exists(INTERFACE_REACT):
+        return send_from_directory(os.path.join("static", "app"), "index.html")
     return send_from_directory("static", "index.html")
 
 
