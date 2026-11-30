@@ -21,7 +21,7 @@ export function PageBanc() {
   return (
     <>
       <PageHeader titre="Banc d'évaluation"
-        sousTitre="Toutes les versions d'un programme d'exemple, dont certaines contiennent des bugs cachés, sont analysées avec les mêmes cas de test et le même jumeau. On compare les tests écrits à la main, VeriTwin et chaque technique de conception."
+        sousTitre="Toutes les versions d'un programme d'exemple, dont certaines contiennent des bugs cachés, sont analysées avec les mêmes cas de test et le même jumeau. On compare VeriTwin et chaque technique de conception."
         actions={<>
           <Select className="min-w-[200px]" value={b.exemple} disabled={b.running} onChange={(e) => b.set({ exemple: e.target.value })} aria-label="Programme d'exemple">
             {config?.exemples.map((e) => <option key={e.id} value={e.id}>{e.nom}</option>)}

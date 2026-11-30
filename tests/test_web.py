@@ -4,6 +4,7 @@ Le navigateur est testé sur une page « piège » locale, construite pour conte
 défauts connus : aucun accès à internet ni à l'IA n'est nécessaire.
 """
 import ast
+from types import SimpleNamespace
 
 import pytest
 
@@ -87,6 +88,13 @@ class TestNavigateur:
         from PIL import Image
         img = Image.open(io.BytesIO(base64.b64decode(nav.capture_ia())))
         assert max(img.size) <= 900
+
+
+@pytest.mark.parametrize("statut, signale", [(401, False), (403, False), (404, True), (500, True)])
+def test_erreurs_http_signalees_sauf_acces_protege(nav, statut, signale):
+    nav.hote, nav.anomalies = "exemple.fr", []
+    nav._reponse(SimpleNamespace(status=statut, url="https://exemple.fr/page"))
+    assert bool(nav.anomalies) == signale
 
 
 def test_resume_de_page():

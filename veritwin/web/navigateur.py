@@ -2,7 +2,7 @@
 
 Détections automatiques (sans IA) :
 - erreurs JavaScript de la page ;
-- réponses HTTP en erreur (4xx, 5xx) du site testé ;
+- réponses HTTP en erreur (4xx, 5xx) du site testé, sauf 401 et 403 (identification demandée, accès refusé : voulus) ;
 - images cassées ;
 - champ de saisie qui ne garde pas le texte tapé.
 """
@@ -14,6 +14,9 @@ from PIL import Image
 
 from playwright.sync_api import Error as ErreurPlaywright
 from playwright.sync_api import sync_playwright
+
+# 401 (identification demandée) et 403 (accès refusé) : réponses normales d'une page protégée, pas des pannes
+HTTP_VOULUS = {401, 403}
 
 # Script exécuté dans la page : liste les éléments avec lesquels on peut interagir et les numérote.
 JS_OBSERVER = r"""
@@ -118,7 +121,7 @@ class Navigateur:
 
     def _reponse(self, r):
         try:
-            if r.status >= 400 and urlparse(r.url).netloc == self.hote and not r.url.endswith("favicon.ico"):
+            if r.status >= 400 and r.status not in HTTP_VOULUS and urlparse(r.url).netloc == self.hote and not r.url.endswith("favicon.ico"):
                 self._anomalie("http", f"Réponse HTTP {r.status} pour {r.url[:120]}")
         except Exception:  # noqa: BLE001
             pass

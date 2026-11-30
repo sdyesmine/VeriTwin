@@ -12,6 +12,9 @@ export const PRESETS = [
     url: "https://www.saucedemo.com/", ident: "standard_user", mdp: "secret_sauce", consignes: "Connexion, catalogue, tri, panier et commande" },
 ];
 
+/** Carte « Un autre site » : formulaire vide, pour tester n'importe quelle adresse. */
+export const AUTRE = "autre";
+
 interface WebState {
   vue: "form" | "live";
   preset: string | null;
@@ -47,6 +50,7 @@ export const useWeb = create<WebState>((set, get) => ({
   choisirPreset: (id) => {
     const p = PRESETS.find((x) => x.id === id);
     if (p) set({ preset: id, url: p.url, identifiant: p.ident, motDePasse: p.mdp, consignes: p.consignes, erreurForm: null });
+    else if (id === AUTRE) set({ preset: AUTRE, url: "", identifiant: "", motDePasse: "", consignes: "", erreurForm: null });
   },
 
   lancer: async () => {
@@ -98,7 +102,7 @@ export const useWeb = create<WebState>((set, get) => ({
             type: "web", titre: get().titre, detail: get().identifiant || "Sans identifiant",
             statut: r.bugs.length ? "ko" : "ok",
             resultat: `${plural(r.bugs.length, "bug", "bugs")}, ${ok}/${r.scenarios.length} scénarios réussis`,
-            relance: { preset: get().preset || undefined, url: get().url, identifiant: get().identifiant, consignes: get().consignes },
+            relance: { preset: PRESETS.some((p) => p.id === get().preset) ? get().preset! : undefined, url: get().url, identifiant: get().identifiant, consignes: get().consignes },
           });
           break;
         }

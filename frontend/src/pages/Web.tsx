@@ -1,40 +1,49 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bot, Bug, Check, ChevronLeft, CircleCheck, Clock, Download, ListChecks, Play, X } from "lucide-react";
-import { PRESETS, useWeb } from "../store/web";
+import { Bot, Bug, Check, ChevronLeft, Plus, CircleCheck, Clock, Download, ListChecks, Play, X } from "lucide-react";
+import { AUTRE, PRESETS, useWeb } from "../store/web";
 import { dureeTexte, plural } from "../lib/format";
 import type { BugWeb } from "../lib/types";
 import { Alert, Badge, Button, Callout, Card, cn, Field, Input, PageHeader, Spinner, tonGravite, Tuile, Zoom } from "../components/ui";
 
 function Formulaire() {
   const w = useWeb();
+  // Modifier un champ garde la carte « Un autre site » sélectionnée, mais désélectionne un site préréglé
+  const libre = w.preset === AUTRE ? AUTRE : null;
+  const carte = (actif: boolean) => cn("rounded-2xl border bg-surface p-4 text-left shadow-card transition-[border-color,box-shadow]",
+    actif ? "border-accent shadow-[0_0_0_1px_var(--accent)_inset,0_0_0_4px_var(--accent-soft)]" : "border-line hover:border-line-strong");
   return (
     <>
       <PageHeader titre="Tester un site web" sousTitre="L'IA ouvre le site, le teste comme un utilisateur et signale les bugs." />
-      <div className="grid max-w-[880px] gap-3 sm:grid-cols-2">
+      <div className="grid max-w-[880px] gap-3 sm:grid-cols-3">
         {PRESETS.map((p) => (
-          <button key={p.id} onClick={() => w.choisirPreset(p.id)}
-            className={cn("rounded-2xl border bg-surface p-4 text-left shadow-card transition-[border-color,box-shadow]",
-              w.preset === p.id ? "border-accent shadow-[0_0_0_1px_var(--accent)_inset,0_0_0_4px_var(--accent-soft)]" : "border-line hover:border-line-strong")}>
+          <button key={p.id} onClick={() => w.choisirPreset(p.id)} className={carte(w.preset === p.id)}>
             <div className="flex items-center gap-2 font-display text-[16px] font-semibold">
               {p.nom}{w.preset === p.id && <Check className="ml-auto size-4 text-accent" />}
             </div>
             <div className="mt-0.5 text-[13px] text-fg-2">{p.desc}</div>
           </button>
         ))}
+        <button onClick={() => { w.choisirPreset(AUTRE); setTimeout(() => document.getElementById("web-url")?.focus(), 0); }}
+          className={carte(w.preset === AUTRE)}>
+          <div className="flex items-center gap-2 font-display text-[16px] font-semibold">
+            {w.preset === AUTRE ? <>Un autre site<Check className="ml-auto size-4 text-accent" /></> : <><Plus className="size-4 text-accent" />Un autre site</>}
+          </div>
+          <div className="mt-0.5 text-[13px] text-fg-2">N'importe quelle adresse</div>
+        </button>
       </div>
 
       <Card className="mt-4 flex max-w-[880px] flex-col gap-4 p-6">
         <Field label="Adresse du site" htmlFor="web-url">
           <Input id="web-url" type="url" spellCheck={false} placeholder="https://" value={w.url}
-            onChange={(e) => w.set({ url: e.target.value, preset: null })} />
+            onChange={(e) => w.set({ url: e.target.value, preset: libre })} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Identifiant" htmlFor="web-id">
-            <Input id="web-id" spellCheck={false} autoComplete="off" value={w.identifiant} onChange={(e) => w.set({ identifiant: e.target.value, preset: null })} />
+          <Field label={<>Identifiant <span className="font-normal text-fg-3">(facultatif)</span></>} htmlFor="web-id">
+            <Input id="web-id" spellCheck={false} autoComplete="off" value={w.identifiant} onChange={(e) => w.set({ identifiant: e.target.value, preset: libre })} />
           </Field>
-          <Field label="Mot de passe" htmlFor="web-mdp">
-            <Input id="web-mdp" spellCheck={false} autoComplete="off" value={w.motDePasse} onChange={(e) => w.set({ motDePasse: e.target.value, preset: null })} />
+          <Field label={<>Mot de passe <span className="font-normal text-fg-3">(facultatif)</span></>} htmlFor="web-mdp">
+            <Input id="web-mdp" spellCheck={false} autoComplete="off" value={w.motDePasse} onChange={(e) => w.set({ motDePasse: e.target.value, preset: libre })} />
           </Field>
         </div>
         <Field label={<>Que faut-il tester ? <span className="font-normal text-fg-3">(facultatif)</span></>} htmlFor="web-consignes">
