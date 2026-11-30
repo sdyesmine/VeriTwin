@@ -27,6 +27,14 @@ def extraire_json(texte):
         raise
 
 
+def _json_valide(texte):
+    try:
+        extraire_json(texte)
+        return True
+    except (json.JSONDecodeError, ValueError):
+        return False
+
+
 class IA:
     def __init__(self):
         self.defaut, self.par_role = depuis_config()
@@ -66,12 +74,12 @@ class IA:
                 source = "cache"
             else:
                 texte = self._avec_tentatives(f, systeme, prompt, json_mode, images)
-                if json_mode:
-                    try:
-                        extraire_json(texte)
-                    except (json.JSONDecodeError, ValueError):
-                        texte = self._avec_tentatives(
-                            f, systeme, prompt + "\n\nIMPORTANT : réponds uniquement avec un objet JSON valide.", json_mode, images)
+                # Réponse mal formée : jusqu'à deux nouveaux essais, en rappelant le format attendu
+                for _ in range(2):
+                    if not json_mode or _json_valide(texte):
+                        break
+                    texte = self._avec_tentatives(
+                        f, systeme, prompt + "\n\nIMPORTANT : réponds uniquement avec un objet JSON valide.", json_mode, images)
                 source = "live"
                 config.CACHE_DIR.mkdir(exist_ok=True)
                 fichier.write_text(json.dumps({"role": role, "etape": etape, "fournisseur": f.nom, "modele": f.modele,

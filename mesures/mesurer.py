@@ -3,6 +3,7 @@
 Usage :
     python mesures/mesurer.py web     # 3 essais SauceDemo « problem_user » + 2 essais « standard_user »
     python mesures/mesurer.py code    # banc d'évaluation complet du mode code (3 exemples)
+    python mesures/mesurer.py reprise # après une coupure réseau : complète les essais web puis le mode code
 
 Le cache est désactivé : chaque essai est indépendant et l'IA réfléchit réellement.
 Des pauses séparent les essais pour respecter le quota gratuit de Gemini.
@@ -74,6 +75,22 @@ def mesurer_web():
     return essais
 
 
+def reprendre_web(nb_standard=2):
+    """Garde les essais déjà réussis, retire ceux qui ont échoué (coupure réseau) et ajoute des essais « standard_user »."""
+    fichier = RACINE / "mesures" / "resultats_web.json"
+    essais = [e for e in json.loads(fichier.read_text(encoding="utf-8"))["donnees"] if "erreur" not in e] if fichier.exists() else []
+    deja = sum(1 for e in essais if e["compte"] == "standard_user")
+    for i in range(max(0, nb_standard - deja)):
+        time.sleep(PAUSE)
+        r = un_essai_web("standard_user")
+        essais.append(r)
+        print(f"[{datetime.now():%H:%M}] essai standard_user : "
+              + (f"ERREUR {r['erreur']}" if "erreur" in r else f"{len(r['bugs'])} bugs, {r['scenarios_reussis']}/{r['scenarios']} réussis"),
+              flush=True)
+        sauver("resultats_web.json", essais)
+    return essais
+
+
 def mesurer_code():
     from sut import catalogue
     from veritwin.pipeline import flux_banc
@@ -108,5 +125,8 @@ if __name__ == "__main__":
         mesurer_web()
     if quoi == "tout":
         time.sleep(PAUSE)
-    if quoi in ("code", "tout"):
+    if quoi == "reprise":          # après une coupure réseau : compléter le web, puis le mode code
+        reprendre_web()
+        time.sleep(PAUSE)
+    if quoi in ("code", "tout", "reprise"):
         mesurer_code()

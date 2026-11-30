@@ -35,6 +35,12 @@ class TestIdentiques:
     def test_exceptions_differentes(self):
         assert not identiques({"exception": "ValueError"}, {"exception": "TypeError"})
 
+    def test_exceptions_hors_cahier_des_charges_equivalentes(self):
+        prevues = {"ValueError"}
+        assert identiques({"exception": "TypeError"}, {"exception": "InvalidOperation"}, prevues)
+        assert not identiques({"exception": "ValueError"}, {"exception": "TypeError"}, prevues)   # erreur exigée
+        assert not identiques({"exception": "TypeError"}, {"valeur": 3}, prevues)                 # plante contre répond
+
 
 class TestAffichage:
     @pytest.mark.parametrize("v, attendu", [(90.0, "90.00"), (54.8985, "54.8985"), (True, "True"), (None, "None"),

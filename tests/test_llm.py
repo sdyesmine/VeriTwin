@@ -97,6 +97,12 @@ class TestIA:
         assert ia_gemini.demander("docteur", "Étape", "s", "p4", demo=None) == {"ok": 1}
         assert "JSON valide" in serveur.requetes[1]["corps"]["contents"][0]["parts"][0]["text"]
 
+    def test_deux_reponses_mal_formees_puis_valide(self, ia_gemini, monkeypatch):
+        serveur = FauxServeur(reponse_gemini("oups"), reponse_gemini("toujours pas"), reponse_gemini('{"ok": 2}'))
+        monkeypatch.setattr(gemini, "post_json", serveur)
+        assert ia_gemini.demander("testeur", "Étape", "s", "p5", demo=None) == {"ok": 2}
+        assert len(serveur.requetes) == 3
+
     def test_mode_demo(self):
         ia = llm.IA()
         assert ia.demander("testeur", "Étape", "s", "p", demo=lambda: {"demo": True}) == {"demo": True}

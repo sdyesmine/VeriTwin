@@ -172,12 +172,12 @@ def verifier_correction(code, ctx, sujet, ids_a_corriger, ids_accord):
         return {"accepte": False, "message": f"Le code corrigé ne s'exécute pas : {e}", "confirmation": [0, len(ids_a_corriger)],
                 "regression": [0, len(ids_accord)]}
     par_id = {c["id"]: (r, j) for c, r, j in zip(ctx.cas, res, ctx.res_jumeau)}
-    conf_ok = sum(1 for i in ids_a_corriger if identiques(*par_id[i]))
-    reg_ko = [i for i in ids_accord if not identiques(*par_id[i])]
+    conf_ok = sum(1 for i in ids_a_corriger if identiques(*par_id[i], sujet.exceptions_prevues))
+    reg_ko = [i for i in ids_accord if not identiques(*par_id[i], sujet.exceptions_prevues)]
     accepte = conf_ok == len(ids_a_corriger) and not reg_ko
     msgs = []
     if conf_ok < len(ids_a_corriger):
-        restants = [i for i in ids_a_corriger if not identiques(*par_id[i])][:5]
+        restants = [i for i in ids_a_corriger if not identiques(*par_id[i], sujet.exceptions_prevues)][:5]
         msgs.append(f"{len(ids_a_corriger) - conf_ok} cas défaillants ne sont pas corrigés (ex. cas {restants})")
     if reg_ko:
         msgs.append(f"{len(reg_ko)} cas qui fonctionnaient sont maintenant faux (régression)")
@@ -194,7 +194,7 @@ def verite_terrain(code, sujet, cas):
     except ErreurExecution:
         return [0, len(cas)]
     ref = executer(sujet.reference, sujet, cas)
-    return [sum(1 for a, b in zip(res, ref) if identiques(a, b)), len(cas)]
+    return [sum(1 for a, b in zip(res, ref) if identiques(a, b, sujet.exceptions_prevues)), len(cas)]
 
 
 def analyser_version(ia, ctx, sujet, animer=True):
@@ -210,7 +210,7 @@ def analyser_version(ia, ctx, sujet, animer=True):
         raise ErreurPipeline(f"Le programme à tester ne s'exécute pas : {e}") from None
     desaccords, lot, nouveaux = [], [], []
     for i, (c, a, b) in enumerate(zip(ctx.cas, res_prog, ctx.res_jumeau)):
-        ok = identiques(a, b)
+        ok = identiques(a, b, sujet.exceptions_prevues)
         lot.append({"id": c["id"], "ok": ok})
         if not ok:
             d = {**c, "programme": formater(a), "jumeau": formater(b)}

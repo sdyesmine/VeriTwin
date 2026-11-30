@@ -6,6 +6,7 @@ Il vient soit d'un exemple fourni (avec bugs connus), soit du code collé par
 l'utilisateur.
 """
 import ast
+import re
 from dataclasses import dataclass, field
 from types import ModuleType
 from typing import Optional
@@ -56,6 +57,11 @@ class Sujet:
     @property
     def signature(self):
         return f"{self.fonction}({', '.join(self.params)})"
+
+    @property
+    def exceptions_prevues(self):
+        """Les exceptions nommées dans le cahier des charges (ex. ValueError) : elles seules sont comparées strictement."""
+        return frozenset(re.findall(r"([A-Z]\w*(?:Error|Exception))", self.spec or ""))
 
     def public(self):
         """Ce que l'interface affiche (sans la référence, inconnue de l'IA)."""

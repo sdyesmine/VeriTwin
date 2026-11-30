@@ -53,7 +53,7 @@ def arbitre(sujet, desaccords):
         defauts = []
         for b in sujet.version["bugs"]:
             res = executer(catalogue.source_bugs(sujet.id, [b]), sujet, desaccords)
-            ids = [d["id"] for d, x, y in zip(desaccords, res, reference) if not identiques(x, y)]
+            ids = [d["id"] for d, x, y in zip(desaccords, res, reference) if not identiques(x, y, sujet.exceptions_prevues)]
             if not ids:
                 continue
             info = sujet.bugs[b]

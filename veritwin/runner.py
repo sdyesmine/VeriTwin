@@ -49,10 +49,19 @@ def _egal(a, b):
     return a == b
 
 
-def identiques(a, b):
-    """Deux résultats sont identiques : même exception, ou même valeur (à 0,0005 près pour les nombres)."""
+def identiques(a, b, exceptions_prevues=None):
+    """Deux résultats sont identiques : même exception, ou même valeur (à 0,0005 près pour les nombres).
+
+    Avec `exceptions_prevues` (celles nommées dans le cahier des charges) : deux exceptions qui n'y figurent pas
+    sont équivalentes. Les deux versions refusent l'entrée, et le cahier des charges ne dit pas avec quelle erreur.
+    """
+    if "exception" in a and "exception" in b:
+        ea, eb = a["exception"], b["exception"]
+        if ea == eb:
+            return True
+        return exceptions_prevues is not None and ea not in exceptions_prevues and eb not in exceptions_prevues
     if "exception" in a or "exception" in b:
-        return a.get("exception") == b.get("exception")
+        return False
     return _egal(a["valeur"], b["valeur"])
 
 

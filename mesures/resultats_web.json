@@ -1,5 +1,5 @@
 {
-  "date": "29/11/2026 13:38",
+  "date": "29/11/2026 15:32",
   "donnees": [
     {
       "compte": "problem_user",
@@ -124,8 +124,12 @@
     },
     {
       "compte": "standard_user",
-      "erreur": "Page.goto: net::ERR_NETWORK_CHANGED at https://www.saucedemo.com/\nCall log:\n  - navigating to \"https://www.saucedemo.com/\", waiting until \"domcontentloaded\"\n",
-      "duree": 6
+      "duree": 164,
+      "appels_ia": 19,
+      "scenarios": 5,
+      "scenarios_reussis": 5,
+      "bugs": [],
+      "categories_trouvees": []
     }
   ]
 }
