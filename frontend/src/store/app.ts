@@ -2,8 +2,8 @@ import { create } from "zustand";
 import { chargerConfig } from "../lib/api";
 import type { Config, EntreeJournal } from "../lib/types";
 
-export type Page = "accueil" | "web" | "analyse" | "banc" | "journal" | "rapport";
-const PAGES: Page[] = ["accueil", "web", "analyse", "banc", "journal", "rapport"];
+export type Page = "accueil" | "web" | "analyse" | "projet" | "banc" | "journal" | "rapport";
+const PAGES: Page[] = ["accueil", "web", "analyse", "projet", "banc", "journal", "rapport"];
 const pageDuHash = (): Page => {
   const h = location.hash.slice(1) as Page;
   return PAGES.includes(h) ? h : "accueil";

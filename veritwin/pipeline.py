@@ -35,7 +35,7 @@ def ev(type_, **data):
 
 def nettoyer_code(code):
     code = (code or "").strip()
-    m = re.search(r"```(?:python)?\s*\n(.*?)```", code, re.S)
+    m = re.search(r"```[\w#+-]*[ \t]*\n(.*?)```", code, re.S)
     return (m.group(1) if m else code).strip() + "\n"
 
 
@@ -152,7 +152,7 @@ def preparer(ia, sujet):
         yield ev("journal", entree=ia.journal[-1])
         code, choix = nettoyer_code(rep.get("code", "")), rep.get("choix", [])
         try:
-            res = executer(code, sujet, cas)
+            res = executer(code, sujet, cas, langage="python")   # le jumeau est toujours écrit en Python
             erreur = None
             break
         except ErreurExecution as e:

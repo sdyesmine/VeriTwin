@@ -17,21 +17,39 @@ class ErreurExecution(Exception):
     pass
 
 
-def executer(source, sujet, cas, delai=30):
-    """Exécute la fonction du sujet, écrite dans `source`, sur chaque cas (entrées dans l'ordre des paramètres)."""
-    demande = {"fonction": sujet.fonction, "cas": [[c["entrees"].get(p) for p in sujet.params] for c in cas]}
+def executer(source, sujet, cas, delai=30, langage=None):
+    """Exécute la fonction du sujet, écrite dans `source`, sur chaque cas (entrées dans l'ordre des paramètres).
+
+    `langage` : celui de `source`, par défaut celui du programme testé. Le jumeau est toujours en Python
+    (langage="python") : ses résultats sont comparés en JSON à ceux du programme, quel que soit son langage.
+    """
+    langage = langage or sujet.langage
+    if langage != "python":
+        from . import langages
+        try:
+            return langages.executer(source, sujet, cas, delai)
+        except langages.ErreurLangage as e:
+            raise ErreurExecution(str(e)) from None
+    contexte = sujet.contexte if sujet.langage == "python" else None
+    demande = {"fonction": sujet.fonction, "cas": [[c["entrees"].get(p) for p in sujet.params] for c in cas],
+               "contexte": contexte}
     with tempfile.TemporaryDirectory() as d:
         mod = Path(d) / "module_teste.py"
         mod.write_text(source, encoding="utf-8")
         try:
             # -I : mode isolé ; -X utf8 : accents corrects sous Windows (Ajourné, Très bien…)
             p = subprocess.run([sys.executable, "-I", "-X", "utf8", str(ENFANT), str(mod)], input=json.dumps(demande),
-                               capture_output=True, text=True, encoding="utf-8", timeout=delai, cwd=d)
+                               capture_output=True, text=True, encoding="utf-8", timeout=delai,
+                               cwd=(contexte or {}).get("racine") or d)
         except subprocess.TimeoutExpired:
             raise ErreurExecution(f"Délai dépassé ({delai} s) : boucle infinie probable.") from None
         if p.returncode != 0:
             raise ErreurExecution(p.stderr.strip()[-800:] or "Le processus d'exécution a échoué.")
-        data = json.loads(p.stdout)
+        # dernière ligne marquée : le module testé peut lui-même écrire sur la sortie standard (print)
+        lignes = [l for l in p.stdout.splitlines() if l.startswith("__VERITWIN__")]
+        if not lignes:
+            raise ErreurExecution(p.stderr.strip()[-800:] or "Le processus d'exécution n'a rien renvoyé.")
+        data = json.loads(lignes[-1][len("__VERITWIN__"):])
         if "erreur_chargement" in data:
             raise ErreurExecution(data["erreur_chargement"])
         return data["resultats"]

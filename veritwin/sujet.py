@@ -53,6 +53,9 @@ class Sujet:
     reference: Optional[str] = None          # version correcte (exemples seulement : évaluation)
     bugs: dict = field(default_factory=dict) # description des bugs injectés (exemples seulement)
     demo: Optional[ModuleType] = None        # réponses du mode démo (exemples seulement)
+    contexte: Optional[dict] = None          # projet importé : où et comment exécuter le code (voir veritwin/projet.py)
+    langage: str = "python"                  # langage du programme testé (le jumeau, lui, est toujours en Python)
+    types: dict = field(default_factory=dict)  # types des paramètres écrits dans le code (Java, C#, TypeScript)
 
     @property
     def signature(self):
@@ -67,4 +70,5 @@ class Sujet:
         """Ce que l'interface affiche (sans la référence, inconnue de l'IA)."""
         return {"id": self.id, "nom": self.nom, "domaine": self.domaine, "fonction": self.fonction,
                 "params": self.params, "signature": self.signature, "version": self.version,
-                "source": self.source, "spec": self.spec, "a_reference": self.reference is not None}
+                "source": self.source, "spec": self.spec, "a_reference": self.reference is not None,
+                "langage": self.langage}

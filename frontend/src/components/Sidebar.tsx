@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { BarChart3, Code2, FileText, Globe, LayoutDashboard, Moon, ScrollText, Sun } from "lucide-react";
+import { BarChart3, Code2, FileText, FolderGit2, Globe, LayoutDashboard, Moon, ScrollText, Sun } from "lucide-react";
 import { useApp, type Page } from "../store/app";
 import { useAnalyse } from "../store/analyse";
 import { useWeb } from "../store/web";
 import { useBanc } from "../store/banc";
+import { useProjet } from "../store/projet";
 import { cn, Logo } from "./ui";
 
 interface Item { page: Page; label: string; icone: ReactNode; actif?: boolean; badge?: ReactNode; off?: boolean }
@@ -12,6 +13,8 @@ export function Sidebar() {
   const { page, aller, journal, config, theme, basculerTheme } = useApp();
   const codeRun = useAnalyse((s) => s.running);
   const resume = useAnalyse((s) => s.resume);
+  const origine = useAnalyse((s) => s.origine);
+  const importRun = useProjet((s) => s.chargement);
   const webRun = useWeb((s) => s.running);
   const bancRun = useBanc((s) => s.running);
 
@@ -19,7 +22,8 @@ export function Sidebar() {
     { items: [{ page: "accueil", label: "Accueil", icone: <LayoutDashboard /> }] },
     { titre: "Tester", items: [
       { page: "web", label: "Un site web", icone: <Globe />, actif: webRun },
-      { page: "analyse", label: "Du code", icone: <Code2 />, actif: codeRun },
+      { page: "analyse", label: "Du code", icone: <Code2 />, actif: codeRun && origine === "code" },
+      { page: "projet", label: "Un projet", icone: <FolderGit2 />, actif: (codeRun && origine === "projet") || importRun },
     ] },
     { titre: "Résultats", items: [
       { page: "banc", label: "Banc d'évaluation", icone: <BarChart3 />, actif: bancRun },

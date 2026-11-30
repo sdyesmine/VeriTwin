@@ -9,6 +9,7 @@ import { PRESETS, useWeb } from "./store/web";
 import { Accueil } from "./pages/Accueil";
 import { PageWeb } from "./pages/Web";
 import { PageCode } from "./pages/Code";
+import { PageProjet } from "./pages/Projet";
 import { PageBanc } from "./pages/Banc";
 import { PageJournal } from "./pages/Journal";
 import { PageRapport } from "./pages/Rapport";
@@ -57,6 +58,7 @@ export function App() {
             {page === "accueil" && <Accueil />}
             {page === "web" && <PageWeb />}
             {page === "analyse" && <PageCode />}
+            {page === "projet" && <PageProjet />}
             {page === "banc" && <PageBanc />}
             {page === "journal" && <PageJournal />}
             {page === "rapport" && <PageRapport />}

@@ -18,10 +18,13 @@ interface AnalyseState {
   persoSpec: string;
   persoCode: string;
   erreurChoix: string | null;
+  /** D'où vient le programme analysé : page « Du code » ou page « Un projet » */
+  origine: "code" | "projet";
+  detail: string;
 
   running: boolean;
   erreur: string | null;
-  sujet: { nom: string; signature: string } | null;
+  sujet: { nom: string; signature: string; langage?: string } | null;
   source: string;
   techniques: Technique[];
   etapes: Record<number, Etape>;
@@ -46,13 +49,15 @@ interface AnalyseState {
   set: (p: Partial<AnalyseState>) => void;
   allerA: (n: number) => void;
   lancer: () => Promise<void>;
+  /** Démarre l'analyse d'un flux déjà préparé par le serveur (utilisé aussi par la page « Un projet ») */
+  demarrer: (url: string, origine: "code" | "projet", detail: string) => void;
 }
 
 let fermer: (() => void) | null = null;
 let analyseIA: AnalyseIA = {};
 
 export const useAnalyse = create<AnalyseState>((set, get) => ({
-  vue: "choix", choix: "", version: "", persoSpec: "", persoCode: "", erreurChoix: null,
+  vue: "choix", choix: "", version: "", persoSpec: "", persoCode: "", erreurChoix: null, origine: "code", detail: "",
   running: false, erreur: null, sujet: null, source: "", techniques: [], etapes: etapesVides(),
   pret: [], ecran: 1, ecranFinal: null,
   e1: null, e2: null, cas: [], resultats: {}, vus: 0, desaccords: [], comparaisonFinie: false,
@@ -78,12 +83,17 @@ export const useAnalyse = create<AnalyseState>((set, get) => ({
       set({ erreurChoix: (e as Error).message });
       return;
     }
+    get().demarrer(url, "code", s.choix === "perso" ? "Code personnel" : s.version);
+  },
 
+  demarrer: (url, origine, detail) => {
+    if (get().running) return;
+    const s = get();
     const app = useApp.getState();
     app.viderJournal();
     analyseIA = {};
     set({
-      vue: "parcours", running: true, erreur: null, sujet: null, source: "", techniques: [], etapes: etapesVides(),
+      vue: "parcours", origine, detail, running: true, erreur: null, sujet: null, source: "", techniques: [], etapes: etapesVides(),
       pret: [], ecran: 1, e1: null, e2: null, cas: [], resultats: {}, vus: 0, desaccords: [], comparaisonFinie: false,
       e4: null, e4Vide: null, e5: null, e5Vide: null, resume: null,
     });
@@ -100,7 +110,7 @@ export const useAnalyse = create<AnalyseState>((set, get) => ({
     fermer = ecouter(url, (e: Evenement) => {
       switch (e.type) {
         case "debut":
-          set({ source: e.source, techniques: e.techniques, sujet: { nom: e.sujet.nom, signature: e.sujet.signature } });
+          set({ source: e.source, techniques: e.techniques, sujet: { nom: e.sujet.nom, signature: e.sujet.signature, langage: e.sujet.langage } });
           app.setRoles(e.roles);
           break;
         case "etape":
@@ -135,11 +145,11 @@ export const useAnalyse = create<AnalyseState>((set, get) => ({
           pret(6);
           const n = r.nb_defauts_programme;
           useApp.getState().ajouterHistorique({
-            type: "code", titre: r.sujet.nom, detail: s.choix === "perso" ? "Code personnel" : s.version,
+            type: "code", titre: r.sujet.nom, detail,
             statut: !n ? "ok" : r.corrige ? "ok" : "ko",
             resultat: !r.nb_desaccords ? "Aucun défaut" : !n ? "Aucun défaut du programme"
               : r.corrige ? `${plural(n, "défaut corrigé", "défauts corrigés")}` : `${plural(n, "défaut", "défauts")}, correction refusée`,
-            relance: s.choix !== "perso" ? { exemple: s.choix, version: s.version } : undefined,
+            relance: origine === "code" && s.choix !== "perso" ? { exemple: s.choix, version: s.version } : undefined,
           });
           break;
         }

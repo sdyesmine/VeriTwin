@@ -58,6 +58,36 @@ def sujet_perso(spec, code, nom_fonction=None):
                  version={"id": "perso", "nom": "Code fourni", "desc": "Code collé dans VeriTwin", "bugs": []})
 
 
+def sujet_projet(cle, fichier, fonction, spec):
+    """Une fonction choisie dans un projet importé (GitHub, .zip, dossier) ; exécutée dans le contexte du projet."""
+    from veritwin import projet as P
+    if len(spec.strip()) < 20:
+        raise ValueError("Le cahier des charges est trop court pour être testé.")
+    from veritwin import langages as L
+    p = P.projet(cle)
+    source = P.lire_fichier(p, fichier)
+    langage = L.detecter(fichier)
+    if langage != "python":
+        lang = L.LANGAGES[langage]
+        if not lang.executable:
+            raise ValueError(lang.raison())
+        try:
+            f = L.trouver(source, langage, fonction)
+        except L.ErreurLangage as e:
+            raise ValueError(str(e)) from None
+        return Sujet(id="projet", nom=f"{p.nom} · {f.nom}", domaine=f"{fichier} ({lang.nom}, {p.origine})", spec=spec,
+                     source=source if source.endswith("\n") else source + "\n", fonction=f.nom, params=f.params,
+                     version={"id": "projet", "nom": fichier, "desc": f"{p.origine} : {p.detail}", "bugs": []},
+                     contexte={"racine": str(p.racine), "fichier": fichier, "classe": f.classe},
+                     langage=langage, types=f.types)
+    fonction, params = analyser_signature(source, fonction)
+    chemin_import, paquet = P.emplacement_import(p.racine, fichier)
+    return Sujet(id="projet", nom=f"{p.nom} · {fonction}", domaine=f"{fichier} ({p.origine})", spec=spec,
+                 source=source if source.endswith("\n") else source + "\n", fonction=fonction, params=params,
+                 version={"id": "projet", "nom": fichier, "desc": f"{p.origine} : {p.detail}", "bugs": []},
+                 contexte={"racine": str(p.racine), "chemin_import": str(chemin_import), "paquet": paquet})
+
+
 def lister():
     """Résumé des exemples pour l'interface."""
     out = []

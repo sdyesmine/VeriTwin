@@ -9,6 +9,7 @@ en comparant le comportement réel au comportement attendu. Elle fonctionne sur 
 |---|---|---|
 | **Site web** | L'adresse d'un site (et des identifiants si besoin) | Un agent pilote un vrai navigateur, explore le site, planifie des scénarios, les exécute en regardant l'écran et rapporte les bugs avec captures d'écran |
 | **Code** | Une fonction Python et son cahier des charges | L'IA conçoit les cas de test, calcule le résultat attendu, compare, désigne le défaut et propose une correction vérifiée par des tests |
+| **Projet** | Un dépôt GitHub public, une archive .zip ou un dossier local, en **Python, JavaScript, TypeScript, Java ou C#** | VeriTwin liste les fonctions du projet ; on en choisit une, son cahier des charges part de sa documentation (docstring, JSDoc, Javadoc, `///`), puis le pipeline « code » la teste **dans son projet**, dans son propre langage. Le jumeau reste écrit en Python : les résultats sont comparés en JSON |
 
 ## Résultats sur un vrai site
 
@@ -81,6 +82,8 @@ pytest --cov=veritwin --cov=sut --cov=app --cov-report=term   # avec la couvertu
 | `test_web.py` | Navigateur sur une page piège : champ qui efface la saisie, image cassée, erreur JavaScript |
 | `test_agent_web.py` | Agent web complet avec une IA simulée : plan, actions, bugs sans doublon, script généré |
 | `test_llm.py` | Accès à Gemini et Ollama : captures envoyées, cache, nouvel essai après quota dépassé |
+| `test_projet.py` | Mode projet : import .zip / dossier / GitHub simulé, archive piégée (« ../ »), fonctions trouvées, import relatif exécuté |
+| `test_langages.py` | Fonctions trouvées en JS / TS / Java / C#, pilotes de chaque langage, pipeline complet sur un projet JavaScript |
 | `test_fournisseurs.py`, `test_serveur.py` | Configuration des modèles et API du serveur |
 
 ## Choisir le modèle d'IA
@@ -112,9 +115,22 @@ Les réponses de l'IA sont gardées en cache : une démonstration déjà faite s
 app.py                  serveur web
 veritwin/web/           mode site web : navigateur piloté, agent, consignes, script de tests
 veritwin/               mode code : testeur, jumeau, arbitre, docteur, exécution isolée
+veritwin/projet.py      mode projet : import GitHub / .zip / dossier, liste des fonctions
+veritwin/langages.py    langages du mode projet ; pilotes dans veritwin/pilotes/ (JS/TS, Java, C#)
 veritwin/fournisseurs/  accès aux modèles d'IA (Gemini, Ollama, démo)
 sut/exemples/           programmes d'exemple du mode code, avec bugs injectés
 static/                 interface web
 ```
+
+### Langages du mode projet
+
+| Langage | Outil nécessaire | Ce qui est testé |
+|---|---|---|
+| Python | (aucun) | fonctions de premier niveau |
+| JavaScript, TypeScript | Node.js 22.6 ou plus récent | fonctions de premier niveau, exportées ou non |
+| Java | JDK 17 ou plus récent (`javac`) | méthodes statiques ou d'instance (constructeur sans argument), classes imbriquées ; les `.jar` du projet sont ajoutés |
+| C# | SDK .NET 8 ou plus récent | méthodes statiques ou d'instance ; les classes des fichiers voisins sont compilées avec |
+
+Les autres langages (Go, Rust, C, C++, PHP, Ruby…) sont détectés et signalés, mais pas encore exécutés.
 
 Testez uniquement des sites que vous avez le droit de tester.

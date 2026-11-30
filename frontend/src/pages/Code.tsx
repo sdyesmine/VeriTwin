@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, FileText, Play, Plus, X } from "lucide-react";
 import { useApp } from "../store/app";
 import { useAnalyse, type Etape } from "../store/analyse";
-import { COUPABLE, COURT, entreesTexte, markdown, plural, sec } from "../lib/format";
+import { COUPABLE, COURT, entreesTexte, markdown, NOMS_LANGAGES, plural, sec } from "../lib/format";
 import type { Desaccord } from "../lib/types";
 import {
   Alert, Badge, Barres, BlocCode, Button, Callout, Card, CardTitle, cn, Compteur, Depliable, Field, PageHeader,
@@ -173,14 +173,15 @@ function Ecran1() {
 }
 
 function Ecran2() {
-  const { e2, source } = useAnalyse();
+  const { e2, source, sujet } = useAnalyse();
+  const autre = sujet?.langage && sujet.langage !== "python" ? NOMS_LANGAGES[sujet.langage] || sujet.langage : null;
   const lignes = (c: string) => c.trim().split("\n").length;
   return (
     <>
       <div className="grid items-center gap-3 md:grid-cols-[1fr_90px_1fr]">
         <div className="rounded-2xl border border-line bg-surface p-7 shadow-card">
           <div className="font-display text-[24px] font-bold tracking-[-0.02em]">Programme</div>
-          <div className="mt-1.5 text-fg-2">{lignes(source)} lignes, écrit par le développeur</div>
+          <div className="mt-1.5 text-fg-2">{lignes(source)} lignes, écrit par le développeur{autre && ` en ${autre}`}</div>
         </div>
         <div className="relative py-3 text-center font-display font-semibold text-fg-3">
           <span className="absolute top-[calc(50%-16px)] right-3.5 left-3.5 hidden h-[2px] bg-line-strong md:block" />
@@ -189,7 +190,7 @@ function Ecran2() {
         </div>
         <div className="rounded-2xl border border-ink bg-ink p-7 text-ink-fg shadow-card dark:border-accent-line">
           <div className="font-display text-[24px] font-bold tracking-[-0.02em] text-white">Jumeau</div>
-          <div className="mt-1.5 text-ink-fg-2">{lignes(e2!.code)} lignes, écrit par l'IA</div>
+          <div className="mt-1.5 text-ink-fg-2">{lignes(e2!.code)} lignes, écrit par l'IA{autre && " en Python"}</div>
         </div>
       </div>
       <Depliable titre="Choix de l'IA et code des deux versions">
@@ -449,7 +450,9 @@ function Parcours() {
       <PageHeader
         titre={a.sujet?.nom || "Préparation…"}
         sousTitre={a.sujet && <span className="font-mono text-[13px] text-fg-3">{a.sujet.signature}</span>}
-        actions={<Button disabled={a.running} onClick={() => a.set({ vue: "choix" })}><ChevronLeft />Changer de programme</Button>} />
+        actions={a.origine === "projet"
+          ? <Button disabled={a.running} onClick={() => useApp.getState().aller("projet")}><ChevronLeft />Revenir au projet</Button>
+          : <Button disabled={a.running} onClick={() => a.set({ vue: "choix" })}><ChevronLeft />Changer de programme</Button>} />
       <Frise />
       {a.erreur && <Alert>{a.erreur}</Alert>}
       <AnimatePresence mode="wait">

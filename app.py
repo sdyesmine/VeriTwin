@@ -9,11 +9,14 @@ from flask import Flask, Response, jsonify, request, send_from_directory, stream
 from sut import catalogue
 from veritwin.llm import ErreurIA, IA
 from veritwin.pipeline import flux_analyse, flux_banc
+from veritwin import projet as projets
+from veritwin.projet import ErreurProjet
 from veritwin.sujet import ErreurSujet
 from veritwin.web.agent import RESULTATS as RESULTATS_WEB
 from veritwin.web.agent import flux_web
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
+app.config["MAX_CONTENT_LENGTH"] = projets.TAILLE_ARCHIVE_MAX + 1024 * 1024   # archive .zip envoyée
 catalogue.ecrire_versions()
 
 # Code fourni par l'utilisateur, en attente d'analyse (clé -> spécification et code)
@@ -86,10 +89,71 @@ def api_analyse():
         d = CODES_PERSO.get(cle)
         if not d:
             return jsonify({"erreur": "Code introuvable : soumettez-le à nouveau."}), 404
+        if "projet" in d:
+            return sse(flux_analyse(lambda: catalogue.sujet_projet(d["projet"], d["fichier"], d["fonction"], d["spec"])))
         return sse(flux_analyse(lambda: catalogue.sujet_perso(d["spec"], d["code"], d["fonction"])))
     ex_id = request.args.get("exemple", "shopcalc")
     vid = request.args.get("version", "v2.0-rc")
     return sse(flux_analyse(lambda: catalogue.sujet_exemple(ex_id, vid)))
+
+
+# ------------------------------------------------------------------ Mode « projet » (GitHub, .zip, dossier local)
+def _importer(fabrique):
+    try:
+        return jsonify(projets.scanner(fabrique()))
+    except ErreurProjet as e:
+        return jsonify({"erreur": str(e)}), 400
+
+
+@app.post("/api/projet/github")
+def api_projet_github():
+    d = request.get_json(force=True, silent=True) or {}
+    return _importer(lambda: projets.importer_github(d.get("url") or ""))
+
+
+@app.post("/api/projet/zip")
+def api_projet_zip():
+    f = request.files.get("archive")
+    if not f or not f.filename:
+        return jsonify({"erreur": "Aucune archive reçue."}), 400
+    if not f.filename.lower().endswith(".zip"):
+        return jsonify({"erreur": "Le fichier doit être une archive .zip."}), 400
+    return _importer(lambda: projets.importer_zip(f.read(), f.filename))
+
+
+@app.post("/api/projet/local")
+def api_projet_local():
+    d = request.get_json(force=True, silent=True) or {}
+    return _importer(lambda: projets.importer_local(d.get("chemin") or ""))
+
+
+@app.get("/api/projet/<cle>/fichier")
+def api_projet_fichier(cle):
+    try:
+        return jsonify({"code": projets.lire_fichier(projets.projet(cle), request.args.get("chemin", ""))})
+    except ErreurProjet as e:
+        return jsonify({"erreur": str(e)}), 404
+
+
+@app.post("/api/projet/<cle>/preparer")
+def api_projet_preparer(cle):
+    """Vérifie la fonction choisie et son cahier des charges, puis met l'analyse en attente (comme /api/perso)."""
+    d = request.get_json(force=True, silent=True) or {}
+    fichier, fonction, spec = d.get("fichier") or "", (d.get("fonction") or "").strip(), d.get("spec") or ""
+    if len(spec) > 20000:
+        return jsonify({"erreur": "Le cahier des charges est trop long."}), 400
+    try:
+        sujet = catalogue.sujet_projet(cle, fichier, fonction, spec)
+    except (ErreurProjet, ErreurSujet, ValueError) as e:
+        return jsonify({"erreur": str(e)}), 400
+    cle_analyse = secrets.token_urlsafe(8)
+    CODES_PERSO[cle_analyse] = {"projet": cle, "fichier": fichier, "fonction": sujet.fonction, "spec": spec}
+    return jsonify({"cle": cle_analyse, "signature": sujet.signature})
+
+
+@app.errorhandler(413)
+def trop_gros(_):
+    return jsonify({"erreur": "L'archive est trop volumineuse (plus de 60 Mo)."}), 413
 
 
 # ------------------------------------------------------------------ Mode « site web »

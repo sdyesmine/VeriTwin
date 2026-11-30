@@ -16,12 +16,36 @@ def _numeroter(code):
     return "\n".join(f"{i:>3} | {l}" for i, l in enumerate(code.splitlines(), 1))
 
 
+NOMS_LANGAGES = {"python": "Python", "javascript": "JavaScript", "typescript": "TypeScript", "java": "Java", "csharp": "C#"}
+
+
+def _langage(sujet):
+    return NOMS_LANGAGES.get(sujet.langage, sujet.langage)
+
+
+def _precision(sujet):
+    """« (Java, fonction `f`) » : rien pour Python (les consignes Python restent identiques, cache IA compris)."""
+    return "" if sujet.langage == "python" else f" ({_langage(sujet)}, fonction `{sujet.fonction}`)"
+
+
+def _types(sujet):
+    """Pour un programme écrit dans un autre langage que Python : son langage et les types de ses paramètres."""
+    if sujet.langage == "python":
+        return ""
+    types = ", ".join(f"{p} : {sujet.types[p]}" for p in sujet.params if sujet.types.get(p))
+    texte = f"\nLe programme est écrit en {_langage(sujet)}."
+    if types:
+        texte += (f"\nTypes des paramètres dans le code : {types}.\nDonne des valeurs JSON compatibles avec ces types "
+                  "(entier pour int, liste pour un tableau, texte d'un seul caractère pour char…).")
+    return texte
+
+
 def testeur(sujet):
     params = ", ".join(f'"{p}"' for p in sujet.params)
     exemple = ", ".join(f'"{p}": ...' for p in sujet.params)
     return f"""RÔLE : Testeur expert (syllabus ISTQB, chapitre IV : techniques de test).
 
-Fonction à tester : {sujet.signature}
+Fonction à tester : {sujet.signature}{_types(sujet)}
 
 Spécification :
 <<<
@@ -58,6 +82,14 @@ def jumeau(sujet, erreur_precedente=None):
     retour = ""
     if erreur_precedente:
         retour = f"\n\nTa version précédente ne s'exécutait pas. Erreur : {erreur_precedente}\nCorrige-la."
+    autre = ""
+    if sujet.langage != "python":
+        autre = (f"\n- le programme d'origine est écrit en {_langage(sujet)} ; toi, tu écris en Python, mais tu reproduis "
+                 f"le comportement attendu en {_langage(sujet)} (types des paramètres : "
+                 f"{', '.join(f'{p} : {t}' for p, t in sujet.types.items()) or 'non précisés'}) ;\n"
+                 "- quand la spécification nomme une exception (IllegalArgumentException, RangeError, ArgumentException…), "
+                 "lève une exception Python portant EXACTEMENT ce nom (définis la classe, ex. "
+                 "`class IllegalArgumentException(Exception): pass`) ; une liste ou un tableau se renvoie comme une liste Python")
     return f"""RÔLE : Développeur indépendant (« jumeau »).
 
 Tu ne vois PAS le code existant. À partir de la spécification SEULE, écris ta propre implémentation.
@@ -70,7 +102,7 @@ Contraintes :
   dans cet ordre ;
 - bibliothèque standard uniquement ; aucune entrée/sortie (pas de print, pas d'input) ;
 - calculs exacts (pas d'erreur d'arrondi due aux nombres flottants) ;
-- commente chaque règle (# R1, # R2, ...).{retour}
+- commente chaque règle (# R1, # R2, ...).{autre}{retour}
 
 Réponds avec ce JSON :
 {{"code": "<le code Python complet>", "choix": ["hypothèses d'interprétation que tu as faites"]}}"""
@@ -91,10 +123,10 @@ SPÉCIFICATION :
 {sujet.spec}
 >>>
 
-PROGRAMME SOUS TEST :
+PROGRAMME SOUS TEST{_precision(sujet)} :
 {_numeroter(sujet.source)}
 
-JUMEAU (écrit par une IA à partir de la spécification) :
+JUMEAU ({"écrit en Python par une IA" if sujet.langage != "python" else "écrit par une IA"} à partir de la spécification) :
 {_numeroter(code_jumeau)}
 
 DÉSACCORDS OBSERVÉS :
@@ -132,7 +164,7 @@ SPÉCIFICATION :
 {sujet.spec}
 >>>
 
-CODE MALADE :
+CODE MALADE{_precision(sujet)} :
 {_numeroter(sujet.source)}
 
 DÉFAUTS CONFIRMÉS PAR L'ARBITRE :
@@ -150,5 +182,5 @@ Réponds avec ce JSON :
 {{
   "diagnostics": [{{"defaut": "titre du défaut", "ligne": 0, "erreur": "...", "defaut_code": "...",
                    "defaillance": "...", "correction": "..."}}],
-  "code_corrige": "<le code Python complet corrigé>"
+  "code_corrige": "<le code {_langage(sujet)} complet corrigé>"
 }}"""

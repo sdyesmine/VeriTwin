@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, BarChart3, CircleCheck, CircleX, Code2, Globe, History, KeyRound, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, BarChart3, CircleCheck, CircleX, Code2, FolderGit2, Globe, History, KeyRound, RotateCcw, Trash2 } from "lucide-react";
 import { useApp, type EntreeHistorique } from "../store/app";
 import { useAnalyse } from "../store/analyse";
 import { useWeb } from "../store/web";
@@ -120,11 +120,13 @@ export function Accueil() {
         </Card>
       )}
 
-      <div className="mb-8 grid gap-4 md:grid-cols-3">
+      <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Action icone={<Globe />} titre="Tester un site web" enCours={webRun} onClick={() => aller("web")}
           texte="Un agent ouvre le site dans Chrome, le parcourt comme un utilisateur et rapporte les bugs avec captures." />
         <Action icone={<Code2 />} titre="Tester du code" enCours={codeRun} onClick={() => aller("analyse")}
           texte="Une fonction Python et son cahier des charges : l'IA conçoit les tests, juge les écarts et propose une correction." />
+        <Action icone={<FolderGit2 />} titre="Tester un projet" onClick={() => aller("projet")}
+          texte="Un dépôt GitHub, une archive .zip ou un dossier : choisissez une fonction, VeriTwin la teste dans son projet." />
         <Action icone={<BarChart3 />} titre="Banc d'évaluation" enCours={bancRun} onClick={() => aller("banc")}
           texte="Mesurez VeriTwin sur des versions où des bugs ont été cachés exprès, et comparez les techniques de test." />
       </div>

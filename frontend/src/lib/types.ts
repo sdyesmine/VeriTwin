@@ -61,3 +61,15 @@ export interface LigneBanc {
 /* Événement générique reçu par Server-Sent Events */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Evenement = { type: string } & Record<string, any>;
+
+/* Mode projet (GitHub, archive .zip, dossier local), tous langages */
+export interface FonctionProjet {
+  nom: string; params: string[]; types: Record<string, string>; signature: string; signature_typee: string;
+  ligne: number; doc: string; code: string; classe: string;
+}
+export interface FichierProjet { fichier: string; langage: string; test: boolean; fonctions: FonctionProjet[]; erreur: string | null }
+export interface LangageProjet { id: string; nom: string; nb_fichiers: number; nb_fonctions: number; executable: boolean; raison: string | null }
+export interface ProjetImporte {
+  cle: string; nom: string; origine: string; detail: string; fichiers: FichierProjet[];
+  nb_fichiers: number; nb_fonctions: number; nb_ignorees: number; tronque: boolean; langages: LangageProjet[];
+}

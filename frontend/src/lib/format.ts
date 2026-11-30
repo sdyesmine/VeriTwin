@@ -77,3 +77,9 @@ export const dateCourte = (iso: string) => {
   if (d.toDateString() === auj.toDateString()) return `Aujourd'hui, ${heure}`;
   return `${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}, ${heure}`;
 };
+
+export const NOMS_LANGAGES: Record<string, string> = {
+  python: "Python", javascript: "JavaScript", typescript: "TypeScript", java: "Java", csharp: "C#",
+  go: "Go", rust: "Rust", c: "C", cpp: "C++", php: "PHP", ruby: "Ruby", kotlin: "Kotlin", swift: "Swift",
+  dart: "Dart", scala: "Scala", lua: "Lua", r: "R",
+};

@@ -1,7 +1,9 @@
 """Processus enfant : charge un module et appelle la fonction testée sur chaque cas lu sur stdin.
 
-Entrée (JSON) : {"fonction": "nom", "cas": [[arg1, arg2, ...], ...]}
-Sortie (JSON) : {"resultats": [{"valeur": ...} ou {"exception": "NomErreur", "message": "..."}]}
+Entrée (JSON) : {"fonction": "nom", "cas": [[arg1, arg2, ...], ...], "contexte": None ou {...}}
+  contexte (projet importé) : {"racine", "chemin_import", "paquet"} ; le module est chargé
+  comme un fichier du projet, pour que ses imports (absolus ou relatifs) fonctionnent.
+Sortie : une ligne « __VERITWIN__{json} » (le module testé peut écrire autre chose avant) avec {"resultats": [{"valeur": ...} ou {"exception": "NomErreur", "message": "..."}]}
 """
 import importlib.util
 import json
@@ -30,13 +32,21 @@ def normaliser(v):
 def main():
     chemin = sys.argv[1]
     demande = json.loads(sys.stdin.read())
+    ctx = demande.get("contexte") or {}
+    nom = "module_teste"
+    for d in (ctx.get("racine"), ctx.get("chemin_import")):
+        if d and d not in sys.path:
+            sys.path.insert(0, d)
+    if ctx.get("paquet"):
+        nom = f"{ctx['paquet']}.module_teste"
     try:
-        spec = importlib.util.spec_from_file_location("module_teste", chemin)
+        spec = importlib.util.spec_from_file_location(nom, chemin)
         module = importlib.util.module_from_spec(spec)
+        sys.modules[nom] = module
         spec.loader.exec_module(module)
         fonction = getattr(module, demande["fonction"])
     except Exception as e:  # noqa: BLE001 - on rapporte toute erreur de chargement
-        print(json.dumps({"erreur_chargement": f"{type(e).__name__}: {e}"}))
+        print("\n__VERITWIN__" + json.dumps({"erreur_chargement": f"{type(e).__name__}: {e}"}))
         return
     resultats = []
     for args in demande["cas"]:
@@ -44,7 +54,7 @@ def main():
             resultats.append({"valeur": normaliser(fonction(*args))})
         except Exception as e:  # noqa: BLE001
             resultats.append({"exception": type(e).__name__, "message": str(e)[:120]})
-    print(json.dumps({"resultats": resultats}, ensure_ascii=False))
+    print("\n__VERITWIN__" + json.dumps({"resultats": resultats}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
